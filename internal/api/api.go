@@ -114,6 +114,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			reply(w, ok, nil)
 		}
+	case "POST /api/update/check":
+		reply(w, ok, s.E.CheckUpdate(ctx))
+	case "POST /api/update/install":
+		c, cancel := context.WithTimeout(ctx, 10*time.Minute)
+		defer cancel()
+		reply(w, ok, s.E.InstallUpdate(c))
 	case "POST /api/open":
 		var b struct{ URL string }
 		if read(w, r, &b) {

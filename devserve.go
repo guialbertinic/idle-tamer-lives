@@ -13,7 +13,13 @@ import (
 func init() {
 	devUI = func(addr, key string) {
 		if listen := os.Getenv("ITL_DEV_UI"); listen != "" {
-			go http.ListenAndServe(listen, uiHandler(addr, key))
+			h := uiHandler(addr, key)
+			// ITL_DEV_FRONTEND=<folder> serves the page from disk, to edit it
+			// without rebuilding.
+			if dir := os.Getenv("ITL_DEV_FRONTEND"); dir != "" {
+				h = uiHandlerFS(addr, key, os.DirFS(dir))
+			}
+			go http.ListenAndServe(listen, h)
 		}
 	}
 }

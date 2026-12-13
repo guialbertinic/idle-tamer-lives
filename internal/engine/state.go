@@ -61,6 +61,7 @@ type State struct {
 	TwitchURI    string        `json:"twitchUri,omitempty"`
 	TwitchError  bool          `json:"twitchError,omitempty"`
 	KickWaiting  bool          `json:"kickWaiting,omitempty"`
+	Update       UpdateView    `json:"update"`
 }
 
 var Version = "dev"
@@ -154,5 +155,6 @@ func (e *Engine) Snapshot() State {
 	for _, c := range cfg.Deck {
 		s.Deck = append(s.Deck, CardView{Card: c, Open: e.cards[c.ID].Alive()})
 	}
+	s.Update = e.updateViewLocked()
 	return s
 }

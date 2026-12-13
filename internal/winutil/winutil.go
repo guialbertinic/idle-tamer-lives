@@ -4,6 +4,7 @@ package winutil
 
 import (
 	"syscall"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -16,7 +17,27 @@ var (
 	procSetForegroundWindow = user32.NewProc("SetForegroundWindow")
 	procPostMessageW        = user32.NewProc("PostMessageW")
 	procIsIconic            = user32.NewProc("IsIconic")
+	procAllowSetForeground  = user32.NewProc("AllowSetForegroundWindow")
 )
+
+// AllowForeground lets the program's other processes bring their windows
+// to the front. Windows only allows that to the process the user is using,
+// so the main window calls it before asking for a new window.
+func AllowForeground() {
+	const asfwAny = 0xFFFFFFFF
+	procAllowSetForeground.Call(uintptr(asfwAny))
+}
+
+// FocusWhenShown waits for this process's window to appear and brings it
+// to the front.
+func FocusWhenShown(title string) {
+	for i := 0; i < 50; i++ {
+		if Focus(title) {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
 
 func find(title string) uintptr {
 	p, err := syscall.UTF16PtrFromString(title)
@@ -50,4 +71,14 @@ func Close(title string) bool {
 	const wmClose = 0x0010
 	procPostMessageW.Call(h, wmClose, 0, 0)
 	return true
+}
+
+// WaitExit waits until the process ends, for at most d.
+func WaitExit(pid int, d time.Duration) {
+	h, err := windows.OpenProcess(windows.SYNCHRONIZE, false, uint32(pid))
+	if err != nil {
+		return
+	}
+	defer windows.CloseHandle(h)
+	windows.WaitForSingleObject(h, uint32(d/time.Millisecond))
 }

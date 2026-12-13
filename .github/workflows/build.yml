@@ -28,7 +28,7 @@ jobs:
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           if [ "$GITHUB_REF_TYPE" != "tag" ]; then VERSION="dev-${GITHUB_SHA::7}"; fi
-          go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$VERSION" -o IdleTamerLives.exe .
+          go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$VERSION -X main.updateRepo=$GITHUB_REPOSITORY" -o IdleTamerLives.exe .
           sha256sum IdleTamerLives.exe > IdleTamerLives.exe.sha256
           ls -l IdleTamerLives.exe
 

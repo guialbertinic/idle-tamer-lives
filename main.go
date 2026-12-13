@@ -12,17 +12,24 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"os/exec"
 	"strconv"
 	"sync"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"idle-tamer-lives/internal/api"
 	"idle-tamer-lives/internal/engine"
 	"idle-tamer-lives/internal/store"
+	"idle-tamer-lives/internal/winutil"
 )
 
 var version = "dev"
+
+// updateRepo is the GitHub repository updates come from, set by the release
+// workflow (-X main.updateRepo=owner/name). Local builds have none.
+var updateRepo = ""
 
 // devUI is set only in development builds (devserve.go).
 var devUI func(addr, key string)
@@ -43,6 +50,7 @@ func quietLogger() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard
 
 func main() {
 	engine.Version = version
+	engine.UpdateRepo = updateRepo
 	if _, ok := arg("--ui"); ok {
 		runUI()
 		return
@@ -61,6 +69,13 @@ func main() {
 }
 
 func runMain() {
+	// After an update: wait for the old version to close before taking
+	// its place (only one copy runs at a time).
+	if pid, ok := arg("--wait-pid"); ok {
+		if n, err := strconv.Atoi(pid); err == nil {
+			winutil.WaitExit(n, 30*time.Second)
+		}
+	}
 	st, err := store.Open()
 	if err != nil {
 		os.Exit(1)
@@ -102,6 +117,16 @@ func runMain() {
 		app.Quit()
 	}
 	srv.Quit = quit
+	engine.Restart = func(path string, withUI bool) {
+		args := []string{"--wait-pid", strconv.Itoa(os.Getpid())}
+		if !withUI {
+			args = append(args, "--tray")
+		}
+		if err := exec.Command(path, args...).Start(); err != nil {
+			return
+		}
+		quit()
+	}
 
 	tray := app.SystemTray.New()
 	var trayMu sync.Mutex

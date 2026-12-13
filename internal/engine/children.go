@@ -4,6 +4,7 @@ import (
 	neturl "net/url"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -61,6 +62,11 @@ func spawn(title string, onExit func(), args ...string) (*Child, error) {
 	cmd := exec.Command(exe, args...)
 	cmd.Env = append(os.Environ(), ChildEnv...)
 	cmd.Env = append(cmd.Env, "ITL_TITLE="+title)
+	if os.Getenv("ITL_DEBUG_CHILD") != "" {
+		if f, err := os.Create(filepath.Join(os.TempDir(), "itl-child-"+args[0][2:]+".log")); err == nil {
+			cmd.Stdout, cmd.Stderr = f, f
+		}
+	}
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}

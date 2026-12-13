@@ -22,6 +22,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"idle-tamer-lives/internal/store"
+	"idle-tamer-lives/internal/winutil"
 )
 
 //go:embed all:frontend
@@ -66,6 +67,11 @@ func runUI() {
 // uiHandler serves the page and forwards /api and /hls to the background
 // program with the key.
 func uiHandler(addr, key string) http.Handler {
+	sub, _ := fs.Sub(frontend, "frontend")
+	return uiHandlerFS(addr, key, sub)
+}
+
+func uiHandlerFS(addr, key string, sub fs.FS) http.Handler {
 	target, _ := url.Parse("http://" + addr)
 	proxy := httputil.NewSingleHostReverseProxy(target)
 	base := proxy.Director
@@ -74,10 +80,14 @@ func uiHandler(addr, key string) http.Handler {
 		r.Host = addr
 		r.Header.Set("X-Key", key)
 	}
-	sub, _ := fs.Sub(frontend, "frontend")
 	files := http.FileServer(http.FS(sub))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(r.URL.Path, "/hls/") {
+			if r.Method == http.MethodPost {
+				// A click may open a window (deck, Kick, browser): let it
+				// come to the front instead of opening behind this one.
+				winutil.AllowForeground()
+			}
 			proxy.ServeHTTP(w, r)
 			return
 		}
@@ -102,8 +112,10 @@ func runCard(id int, u string) {
 		Assets:  application.AssetOptions{Handler: emptyHandler{}},
 		Windows: application.WindowsOptions{WebviewUserDataPath: webviewDir("card" + strconv.Itoa(id))},
 	})
+	title := childTitle("Idle Tamer " + strconv.Itoa(id))
+	go winutil.FocusWhenShown(title)
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:     childTitle("Idle Tamer " + strconv.Itoa(id)),
+		Title:     title,
 		Width:     1280,
 		Height:    820,
 		MinWidth:  360,
@@ -238,8 +250,10 @@ func runKickLogin() {
 		Windows:           application.WindowsOptions{WebviewUserDataPath: dir},
 		RawMessageHandler: handle,
 	})
+	title := childTitle("Kick - Idle Tamer Lives")
+	go winutil.FocusWhenShown(title)
 	win = app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:  childTitle("Kick - Idle Tamer Lives"),
+		Title:  title,
 		Width:  1100,
 		Height: 800,
 		HTML:   `<!doctype html><meta charset="utf-8"><script>location.replace("https://kick.com/")</script>`,

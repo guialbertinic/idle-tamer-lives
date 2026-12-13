@@ -80,6 +80,7 @@ type Engine struct {
 	shop      shopCache
 	buying    bool
 	data      dataMeter
+	upd       updState
 }
 
 func New(st *store.Store) *Engine {
@@ -128,6 +129,7 @@ func (e *Engine) Run(ctx context.Context) {
 	go e.loopOr(ctx, checkEvery, e.recheck, e.checkLive)
 	go e.loop(ctx, pointsEvery, e.readPoints)
 	go e.loop(ctx, 30*time.Second, e.tickData)
+	go e.updateLoop(ctx)
 
 	t := time.NewTicker(30 * time.Second)
 	defer t.Stop()

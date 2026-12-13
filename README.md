@@ -6,7 +6,7 @@
 
 ## Português
 
-Programa para Windows que assiste às lives dos parceiros do **Idle Tamer: Digital World** na Twitch e na Kick, com várias contas ao mesmo tempo, e guarda um **deck** de jogos abertos, cada um com seu próprio login.
+Programa para Windows que assiste às lives dos parceiros do **Idle Tamer: Digital World** na Twitch e na Kick, com várias contas ao mesmo tempo, e abre o jogo (ou outros jogos) dentro dele, até 4 contas ao mesmo tempo.
 
 Assistindo às lives, as contas ganham pontos de canal. Com esses pontos você resgata as recompensas "Idle Tamer: +15% de …" (XP, Nascimento ou Variante X por 1 h). O bônus cai no login do jogo ligado àquela conta da Twitch ou da Kick.
 
@@ -16,7 +16,8 @@ Assistindo às lives, as contas ganham pontos de canal. Com esses pontos você r
 - **Várias contas** da Twitch e da Kick. Cada conta assiste 1 live (ou 2, em Ajustes). A mesma live pode estar aberta em contas diferentes.
 - **Listas de canais** na ordem que você escolher: os parceiros do Idle Tamer (ligada por padrão), canais colados à mão e a lista de outro jogo por endereço, no mesmo formato. As listas são lidas uma vez por minuto. Quando uma live acaba, a conta passa para o próximo canal no ar.
 - **Pontos e bônus.** Lê o saldo de cada canal e pega o baú de bônus da Twitch. Na aba **Bônus**, **Conferir** mostra quantos pontos serão gastos em quais canais; nada é gasto até você **Confirmar**.
-- **Deck.** Até 4 cartões, cada um com um site e um perfil de navegador separado (cookies próprios). Por padrão abrem o Idle Tamer, mas cada cartão aceita qualquer site https, então dá para jogar outros jogos. Cartão fechado não gasta memória.
+- **Jogos.** Até 4 espaços, cada um abrindo o jogo numa janela própria, com o login guardado (perfil de navegador separado). Por padrão abrem o Idle Tamer, mas cada espaço aceita qualquer site https, então dá para jogar outros jogos. Espaço fechado não gasta memória.
+- **Atualização.** Uma vez por dia o programa procura uma versão nova nas releases deste repositório. Quando há, aparece o botão **Atualizar**: ele baixa o `.exe`, confere o SHA-256 publicado junto e reinicia na versão nova. Nada atualiza sozinho sem o clique.
 - **Ícone perto do relógio:** verde assistindo, amarelo quando alguma conta precisa entrar de novo, cinza parado. Pode iniciar com o Windows. Interface em português, inglês e espanhol.
 
 ### Segurança
@@ -35,9 +36,9 @@ Assistindo às lives, as contas ganham pontos de canal. Com esses pontos você r
 | Internet, por live | ~130 a 170 MB por hora (160p com áudio) |
 | Só o ícone perto do relógio, 2 lives | ~40 MB de RAM (memória em uso) |
 | Com a janela aberta | +~360 MB (quase tudo é do WebView2) |
-| Cada cartão do deck aberto | +~350 MB, devolvidos ao fechar |
+| Cada jogo aberto | +~350 MB, devolvidos ao fechar |
 
-Cada janela (a do programa, cada cartão do deck, o login da Kick) roda num processo separado. Fechar a janela devolve toda a memória dela. A aba **Lives** mostra quanto o programa baixou na sessão, no dia e por hora.
+Cada janela (a do programa, cada jogo, o login da Kick) roda num processo separado. Fechar a janela devolve toda a memória dela. A aba **Início** mostra quanto o programa baixou na sessão, no dia e por hora.
 
 O `.exe` tem uns 18 MB e não precisa instalar nada além do WebView2, que já vem no Windows 10 e 11.
 
@@ -50,7 +51,7 @@ go test ./...
 go build -trimpath -ldflags "-s -w -H windowsgui" -o build/IdleTamerLives.exe .
 ```
 
-O GitHub Actions compila o `.exe` a cada tag `v*` (`.github/workflows/build.yml`) e cria um rascunho de release com o arquivo e o SHA-256.
+O GitHub Actions compila o `.exe` a cada tag `v*` (`.github/workflows/build.yml`) e cria um rascunho de release com o arquivo e o SHA-256. Só a release publicada chega aos jogadores pelo botão **Atualizar**.
 
 ### Avisos
 
@@ -60,7 +61,7 @@ Projeto independente, sem vínculo com a Twitch, a Kick ou a Bandai Namco. Usa o
 
 ## English
 
-A Windows program that watches the lives of **Idle Tamer: Digital World** partners on Twitch and Kick, with several accounts at once, and keeps a **deck** of open games, each with its own login.
+A Windows program that watches the lives of **Idle Tamer: Digital World** partners on Twitch and Kick, with several accounts at once, and opens the game (or other games) inside it, up to 4 accounts at once.
 
 While watching, the accounts earn channel points. With them you redeem the "Idle Tamer: +15% …" rewards (XP, Birth or Variant X for 1 h). The bonus goes to the game login linked to that Twitch or Kick account.
 
@@ -70,7 +71,8 @@ While watching, the accounts earn channel points. With them you redeem the "Idle
 - **Several Twitch and Kick accounts.** Each account watches 1 live (or 2, in Settings). The same live can be open on different accounts.
 - **Channel lists** in the order you choose: the Idle Tamer partners (on by default), channels pasted by hand, and another game's list by URL, in the same format. Lists are read once a minute. When a live ends, the account moves to the next live channel.
 - **Points and bonus.** It reads each channel's balance and claims Twitch's bonus chest. In the **Bonus** tab, **Check** shows how many points will be spent on which channels; nothing is spent until you **Confirm**.
-- **Deck.** Up to 4 cards, each with a site and a separate browser profile (its own cookies). They open Idle Tamer by default, but each card takes any https site, so you can play other games. A closed card uses no memory.
+- **Games.** Up to 4 slots, each opening the game in its own window with the login kept (a separate browser profile). They open Idle Tamer by default, but each slot takes any https site, so you can play other games. A closed slot uses no memory.
+- **Updates.** Once a day the program looks for a new version in this repository's releases. When there is one, an **Update** button appears: it downloads the `.exe`, checks the SHA-256 published with it and restarts into the new version. Nothing updates without the click.
 - **Tray icon:** green when watching, amber when an account needs to sign in again, grey when idle. It can start with Windows. Interface in Portuguese, English and Spanish.
 
 ### Security
@@ -89,9 +91,9 @@ While watching, the accounts earn channel points. With them you redeem the "Idle
 | Internet, per live | ~130 to 170 MB per hour (160p with audio) |
 | Tray icon only, 2 lives | ~40 MB of RAM (working set) |
 | Window open | +~360 MB (almost all of it WebView2) |
-| Each open deck card | +~350 MB, returned on close |
+| Each open game | +~350 MB, returned on close |
 
-Each window (the program's, each deck card, the Kick login) runs in its own process. Closing a window returns all its memory. The **Lives** tab shows how much the program downloaded this session, today and per hour.
+Each window (the program's, each game, the Kick login) runs in its own process. Closing a window returns all its memory. The **Home** tab shows how much the program downloaded this session, today and per hour.
 
 The `.exe` is about 18 MB and needs nothing installed besides WebView2, which ships with Windows 10 and 11.
 
@@ -104,7 +106,7 @@ go test ./...
 go build -trimpath -ldflags "-s -w -H windowsgui" -o build/IdleTamerLives.exe .
 ```
 
-GitHub Actions builds the `.exe` on every `v*` tag (`.github/workflows/build.yml`) and creates a draft release with the file and its SHA-256.
+GitHub Actions builds the `.exe` on every `v*` tag (`.github/workflows/build.yml`) and creates a draft release with the file and its SHA-256. Only a published release reaches players through the **Update** button.
 
 ### Notices
 
