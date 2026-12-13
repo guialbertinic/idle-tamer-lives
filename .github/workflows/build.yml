@@ -1,0 +1,50 @@
+name: build
+
+# Every tag (v0.1.0, v0.1.1-rc.1, ...) builds IdleTamerLives.exe and attaches
+# it to a DRAFT release: nothing is published until a maintainer publishes it.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ "$GITHUB_REF_TYPE" != "tag" ]; then VERSION="dev-${GITHUB_SHA::7}"; fi
+          go build -trimpath -ldflags "-s -w -H windowsgui -X main.version=$VERSION" -o IdleTamerLives.exe .
+          sha256sum IdleTamerLives.exe > IdleTamerLives.exe.sha256
+          ls -l IdleTamerLives.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IdleTamerLives
+          path: |
+            IdleTamerLives.exe
+            IdleTamerLives.exe.sha256
+
+      - name: Draft release
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || \
+            gh release create "$GITHUB_REF_NAME" --draft --title "$GITHUB_REF_NAME" --notes "Build ${GITHUB_SHA::7}."
+          gh release upload "$GITHUB_REF_NAME" IdleTamerLives.exe IdleTamerLives.exe.sha256 --clobber
