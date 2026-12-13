@@ -1,9 +1,11 @@
 package engine
 
 import (
+	neturl "net/url"
 	"os"
 	"os/exec"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -105,7 +107,7 @@ func (e *Engine) OpenCard(id int) {
 	var title, url string
 	for _, c := range cfg.Deck {
 		if c.ID == id {
-			title, url = cardTitle(c.ID, c.Name), c.URL
+			title, url = cardTitle(c.ID, c.Name, c.URL), c.URL
 		}
 	}
 	if url == "" {
@@ -134,8 +136,13 @@ func (e *Engine) CloseCard(id int) {
 	c.Close()
 }
 
-func cardTitle(id int, name string) string {
-	t := "Idle Tamer " + strconv.Itoa(id)
+func cardTitle(id int, name, site string) string {
+	if name == "" {
+		if u, err := neturl.Parse(site); err == nil {
+			name = strings.TrimPrefix(u.Host, "www.")
+		}
+	}
+	t := "Deck " + strconv.Itoa(id)
 	if name != "" {
 		t += " - " + name
 	}

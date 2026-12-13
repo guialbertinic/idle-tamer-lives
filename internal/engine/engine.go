@@ -55,6 +55,8 @@ type Engine struct {
 	st   *store.Store
 	ctx  context.Context
 	wake chan struct{}
+	// recheck asks checkLive to run now (an account just became ok).
+	recheck chan struct{}
 
 	// Spawn starts a child window process (set by main).
 	Spawn func(args ...string) (*Child, error)
@@ -84,6 +86,7 @@ func New(st *store.Store) *Engine {
 	e := &Engine{
 		st:       st,
 		wake:     make(chan struct{}, 1),
+		recheck:  make(chan struct{}, 1),
 		accts:    map[string]*acct{},
 		lists:    map[string][]sources.Channel{},
 		listErr:  map[string]string{},
@@ -122,7 +125,7 @@ func (e *Engine) Run(ctx context.Context) {
 		e.addAcct(a)
 	}
 	go e.loop(ctx, listEvery, e.refreshLists)
-	go e.loop(ctx, checkEvery, e.checkLive)
+	go e.loopOr(ctx, checkEvery, e.recheck, e.checkLive)
 	go e.loop(ctx, pointsEvery, e.readPoints)
 	go e.loop(ctx, 30*time.Second, e.tickData)
 
@@ -142,6 +145,11 @@ func (e *Engine) Run(ctx context.Context) {
 }
 
 func (e *Engine) loop(ctx context.Context, every time.Duration, fn func(context.Context)) {
+	e.loopOr(ctx, every, nil, fn)
+}
+
+// loopOr runs fn every interval, and also when now receives.
+func (e *Engine) loopOr(ctx context.Context, every time.Duration, now <-chan struct{}, fn func(context.Context)) {
 	t := time.NewTicker(every)
 	defer t.Stop()
 	for {
@@ -150,6 +158,7 @@ func (e *Engine) loop(ctx context.Context, every time.Duration, fn func(context.
 		case <-ctx.Done():
 			return
 		case <-t.C:
+		case <-now:
 		}
 	}
 }
@@ -215,11 +224,18 @@ func (e *Engine) verify(x *acct) {
 
 func (e *Engine) setStatus(x *acct, status, errText string) {
 	e.mu.Lock()
+	was := x.status
 	x.status, x.errText = status, errText
 	if status == "login" {
 		e.stopAcctLocked(x)
 	}
 	e.mu.Unlock()
+	if status == "ok" && was != "ok" {
+		select {
+		case e.recheck <- struct{}{}:
+		default:
+		}
+	}
 	e.changed()
 }
 

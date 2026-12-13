@@ -318,6 +318,19 @@
   }
 
   // ---------- Deck ----------
+  function siteHost(u) {
+    try { return new URL(u).host.replace(/^www\./, ""); } catch (e) { return u || ""; }
+  }
+
+  // cardSite checks the address typed for a card: https only; empty means
+  // the Idle Tamer game.
+  function cardSite(raw) {
+    raw = (raw || "").trim();
+    if (!raw) return "";
+    if (raw.indexOf("://") < 0) raw = "https://" + raw;
+    try { var u = new URL(raw); return u.protocol === "https:" && u.host ? u.href : null; } catch (e) { return null; }
+  }
+
   function renderDeck() {
     var el = $("deck");
     if (view.renaming && el.querySelector("input")) return;
@@ -326,17 +339,19 @@
       var name = c.name || t("deck.card", { n: c.id });
       html += '<div class="card"><div class="row"><span class="dot ' + (c.open ? "ok" : "idle") + '"></span>';
       if (view.renaming === c.id) {
-        html += '<input type="text" maxlength="24" id="renameInput" value="' + esc(c.name || "") + '"></div>' +
+        html += '<div class="grow name">' + esc(name) + "</div></div>" +
+          '<label class="field"><span>' + esc(t("deck.name")) + '</span><input type="text" maxlength="24" id="renameInput" value="' + esc(c.name || "") + '"></label>' +
+          '<label class="field"><span>' + esc(t("deck.site")) + '</span><input type="text" maxlength="300" id="siteInput" placeholder="https://play.idletamer.com" value="' + esc(c.url || "") + '"></label>' +
           '<div class="actions"><button class="btn primary" data-rename-save="' + c.id + '">' + esc(t("deck.save")) + "</button>" +
           '<button class="btn" data-rename-cancel="1">' + esc(t("acc.cancel")) + "</button></div></div>";
         return;
       }
       html += '<div class="grow name">' + esc(name) + "</div></div>" +
-        '<div class="muted small">' + esc(c.open ? t("deck.isOpen") : t("deck.closed")) + "</div>" +
+        '<div class="muted small">' + esc(siteHost(c.url)) + " · " + esc(c.open ? t("deck.isOpen") : t("deck.closed")) + "</div>" +
         '<div class="actions">' + (c.open
           ? '<button class="btn" data-card-close="' + c.id + '">' + esc(t("deck.close")) + "</button>"
           : '<button class="btn primary" data-card-open="' + c.id + '">' + esc(t("deck.open")) + "</button>") +
-        '<button class="btn" data-rename="' + c.id + '">' + esc(t("deck.rename")) + "</button></div></div>";
+        '<button class="btn" data-rename="' + c.id + '">' + esc(t("deck.edit")) + "</button></div></div>";
     });
     el.innerHTML = html + "</div>";
   }
@@ -466,7 +481,9 @@
     if (a("data-rename-cancel")) { view.renaming = 0; renderDeck(); return; }
     if (a("data-rename-save")) {
       var id = Number(a("data-rename-save"));
-      saveSettings({ card: { id: id, name: $("renameInput").value } }, b).then(function () { view.renaming = 0; renderDeck(); });
+      var site = cardSite($("siteInput").value);
+      if (site === null) { toast(t("deck.badSite")); return; }
+      saveSettings({ card: { id: id, name: $("renameInput").value, url: site } }, b).then(function () { view.renaming = 0; renderDeck(); });
       return;
     }
     if (a("data-src-up") || a("data-src-down")) {

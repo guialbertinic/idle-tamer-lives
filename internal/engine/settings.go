@@ -55,6 +55,11 @@ func (e *Engine) Apply(s Settings) error {
 		if len([]rune(s.Card.Name)) > 24 {
 			s.Card.Name = string([]rune(s.Card.Name)[:24])
 		}
+		u, err := cardURL(s.Card.URL)
+		if err != nil {
+			return err
+		}
+		s.Card.URL = u
 	}
 	err := e.st.Update(func(c *store.Config) {
 		if s.Lang != nil && (*s.Lang == "pt" || *s.Lang == "en" || *s.Lang == "es") {
@@ -73,6 +78,7 @@ func (e *Engine) Apply(s Settings) error {
 			for i := range c.Deck {
 				if c.Deck[i].ID == s.Card.ID {
 					c.Deck[i].Name = s.Card.Name
+					c.Deck[i].URL = s.Card.URL
 				}
 			}
 		}
@@ -86,4 +92,21 @@ func (e *Engine) Apply(s Settings) error {
 	e.invalidateShop()
 	e.Wake()
 	return nil
+}
+
+// cardURL checks the site of a deck card: any https address; empty means
+// the Idle Tamer game.
+func cardURL(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return store.GameURL, nil
+	}
+	if !strings.Contains(raw, "://") {
+		raw = "https://" + raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" || u.Host == "" || len(raw) > 300 {
+		return "", errors.New("bad card url")
+	}
+	return u.String(), nil
 }

@@ -5,12 +5,15 @@ import (
 	"context"
 	"embed"
 	"encoding/json"
+	"fmt"
+	"io"
 	"io/fs"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -110,6 +113,10 @@ func runCard(id int, u string) {
 	_ = app.Run()
 }
 
+// kickTokenRe accepts what a Kick session looks like (its format has
+// changed over time); the program checks it with Kick before keeping it.
+var kickTokenRe = regexp.MustCompile(`^[A-Za-z0-9_|.~-]{16,512}$`)
+
 // kickCapture runs in every page of the Kick login window. It waits for
 // the user to sign in on kick.com and sends the session to the program.
 const kickCapture = `(function(){
@@ -120,12 +127,12 @@ const kickCapture = `(function(){
   function send(t){
     try {
       t = decodeURIComponent(String(t)).replace(/^Bearer\s+/i, '').trim();
-      if (!/^\d+\|\S+$/.test(t) || t === last) return;
+      if (!t || t.length > 512 || t === last) return;
       last = t;
       window.chrome.webview.postMessage('itl-kick:' + t);
     } catch (e) {}
   }
-  function auth(v){ if (v && /^Bearer\s+\d+\|/i.test(String(v))) send(v); }
+  function auth(v){ if (v && /^Bearer\s+\S{16,}/i.test(String(v))) send(v); }
   var f = window.fetch;
   if (f) window.fetch = function(i, o){
     try { var hd = (o && o.headers) || (i && i.headers);
@@ -137,9 +144,28 @@ const kickCapture = `(function(){
     try { if (/^authorization$/i.test(k)) auth(v); } catch (e) {}
     return sh.apply(this, arguments);
   };
+  var opened = false, tries = 0;
+  // The login dialog blocks clicks outside it, so it only opens after the
+  // user has answered Kick's cookie banner.
+  function openLogin(){
+    if (opened || tries++ > 300 || /(?:^|;\s*)session_token=/.test(document.cookie)) return;
+    var b = document.querySelector('[data-testid="login"]');
+    var all = document.querySelectorAll('button');
+    for (var i = 0; i < all.length; i++) {
+      var t = all[i].textContent.trim();
+      if (/cookie/i.test(t) && all[i].offsetParent) return;
+      if (!b && /^(log in|login|entrar|iniciar sesi[oó]n)$/i.test(t)) b = all[i];
+    }
+    if (b) { opened = true; b.click(); }
+  }
+  var dbg = '';
   setInterval(function(){
+    if (window.__itlDebug) {
+      var n = document.cookie.split(/;\s*/).map(function(c){ return c.split('=')[0]; }).sort().join(',');
+      if (n !== dbg) { dbg = n; try { window.chrome.webview.postMessage('itl-dbg:' + n); } catch (e) {} }
+    }
     var m = document.cookie.match(/(?:^|;\s*)session_token=([^;]+)/);
-    if (m) send(m[1]);
+    if (m) send(m[1]); else openLogin();
   }, 1000);
 })();`
 
@@ -150,38 +176,59 @@ func runKickLogin() {
 	if addr == "" || key == "" {
 		os.Exit(2)
 	}
-	dir, err := os.MkdirTemp("", "itl-kick-")
-	if err != nil {
+	// The profile is kept between logins, so Kick sees the same device and
+	// asks for fewer checks. Only its own session is cleared after a login.
+	dir := webviewDir("kick")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		os.Exit(1)
 	}
-	defer cleanDir(dir)
 
 	var app *application.App
+	var win *application.WebviewWindow
 	var mu sync.Mutex
-	tried := map[string]bool{}
-	handle := func(_ application.Window, msg string, origin *application.OriginInfo) {
-		if origin == nil || !origin.IsMainFrame {
-			return
-		}
-		if o := strings.TrimSuffix(origin.Origin, "/"); o != "https://kick.com" && o != "https://www.kick.com" {
-			return
-		}
-		tok, ok := strings.CutPrefix(msg, "itl-kick:")
-		if !ok || len(tok) > 512 {
+	tried := map[string]time.Time{}
+	// offer sends a session to the program; a failed one is tried again
+	// after a while (the program checks it with Kick before keeping it).
+	offer := func(tok string) {
+		if len(tok) > 512 || !kickTokenRe.MatchString(tok) {
+			kickLog("session shape rejected: %s", tokenShape(tok))
 			return
 		}
 		mu.Lock()
-		if tried[tok] {
+		if t, ok := tried[tok]; ok && time.Since(t) < 15*time.Second {
 			mu.Unlock()
 			return
 		}
-		tried[tok] = true
+		tried[tok] = time.Now()
 		mu.Unlock()
 		go func() {
-			if sendKickToken(addr, key, tok) {
+			ok, why := sendKickToken(addr, key, tok)
+			kickLog("session sent: ok=%v %s", ok, why)
+			if ok {
+				// Sign the window out (the kept session still works), so
+				// "+ Kick" can add another account next time.
+				win.ExecJS(kickSignOut)
+				time.Sleep(700 * time.Millisecond)
 				app.Quit()
 			}
 		}()
+	}
+	debug := os.Getenv("ITL_DEBUG_KICK") != ""
+	handle := func(_ application.Window, msg string, origin *application.OriginInfo) {
+		// On Windows the message comes only from the main page (frames have
+		// their own channel), and Origin is the page's address.
+		if origin == nil || !kickPage(origin.Origin) || !kickPage(origin.TopOrigin) {
+			return
+		}
+		if tok, ok := strings.CutPrefix(msg, "itl-kick:"); ok {
+			offer(tok)
+		} else if names, ok := strings.CutPrefix(msg, "itl-dbg:"); ok && debug {
+			_ = os.WriteFile(filepath.Join(os.TempDir(), "itl-kick-debug.txt"), []byte(names+"\n"), 0o600)
+		}
+	}
+	js := kickCapture
+	if debug {
+		js = "window.__itlDebug=1;" + js
 	}
 	app = application.New(application.Options{
 		Name:              "Idle Tamer Kick Login",
@@ -191,17 +238,32 @@ func runKickLogin() {
 		Windows:           application.WindowsOptions{WebviewUserDataPath: dir},
 		RawMessageHandler: handle,
 	})
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
+	win = app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:  childTitle("Kick - Idle Tamer Lives"),
 		Width:  1100,
 		Height: 800,
 		HTML:   `<!doctype html><meta charset="utf-8"><script>location.replace("https://kick.com/")</script>`,
-		JS:     kickCapture,
+		JS:     js,
 	})
 	_ = app.Run()
 }
 
-func sendKickToken(addr, key, tok string) bool {
+// kickPage tells whether a page address is on kick.com.
+func kickPage(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && u.Scheme == "https" && (u.Host == "kick.com" || u.Host == "www.kick.com")
+}
+
+// kickSignOut removes the session cookies the page can reach.
+const kickSignOut = `(function(){
+  ['session_token','kick_session','XSRF-TOKEN'].forEach(function(n){
+    ['', '; domain=.kick.com', '; domain=kick.com'].forEach(function(d){
+      document.cookie = n + '=; Max-Age=0; path=/' + d;
+    });
+  });
+})();`
+
+func sendKickToken(addr, key, tok string) (bool, string) {
 	body, _ := json.Marshal(map[string]string{"token": tok})
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
@@ -210,18 +272,40 @@ func sendKickToken(addr, key, tok string) bool {
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return false
+		return false, err.Error()
 	}
-	resp.Body.Close()
-	return resp.StatusCode == http.StatusOK
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 300))
+	return resp.StatusCode == http.StatusOK, strconv.Itoa(resp.StatusCode) + " " + strings.TrimSpace(string(b))
 }
 
-// cleanDir removes the login window's browser data once its processes end.
-func cleanDir(dir string) {
-	for i := 0; i < 20; i++ {
-		if os.RemoveAll(dir) == nil {
-			return
-		}
-		time.Sleep(500 * time.Millisecond)
+// kickLog writes what the login window did when ITL_DEBUG_KICK is set; it
+// never writes the session itself.
+func kickLog(format string, a ...any) {
+	if os.Getenv("ITL_DEBUG_KICK") == "" {
+		return
 	}
+	f, err := os.OpenFile(filepath.Join(os.TempDir(), "itl-kick-log.txt"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	fmt.Fprintf(f, time.Now().Format("15:04:05 ")+format+"\n", a...)
+}
+
+// tokenShape describes a session without showing it: digits become 9,
+// letters a, the rest stays.
+func tokenShape(t string) string {
+	var b strings.Builder
+	for _, r := range t {
+		switch {
+		case r >= '0' && r <= '9':
+			b.WriteByte('9')
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z':
+			b.WriteByte('a')
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }
