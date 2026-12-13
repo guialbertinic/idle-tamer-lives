@@ -18,7 +18,27 @@ var (
 	procPostMessageW        = user32.NewProc("PostMessageW")
 	procIsIconic            = user32.NewProc("IsIconic")
 	procAllowSetForeground  = user32.NewProc("AllowSetForegroundWindow")
+	procSystemParametersW   = user32.NewProc("SystemParametersInfoW")
+	procGetDpiForSystem     = user32.NewProc("GetDpiForSystem")
 )
+
+// WorkArea is the main screen's size without the taskbar, in the window
+// units (pixels at 100% scale).
+func WorkArea() (w, h int) {
+	var r struct{ Left, Top, Right, Bottom int32 }
+	const spiGetWorkArea = 0x0030
+	ok, _, _ := procSystemParametersW.Call(spiGetWorkArea, 0, uintptr(unsafe.Pointer(&r)), 0)
+	if ok == 0 {
+		return 0, 0
+	}
+	dpi := 96
+	if procGetDpiForSystem.Find() == nil {
+		if d, _, _ := procGetDpiForSystem.Call(); d > 0 {
+			dpi = int(d)
+		}
+	}
+	return int(r.Right-r.Left) * 96 / dpi, int(r.Bottom-r.Top) * 96 / dpi
+}
 
 // AllowForeground lets the program's other processes bring their windows
 // to the front. Windows only allows that to the process the user is using,

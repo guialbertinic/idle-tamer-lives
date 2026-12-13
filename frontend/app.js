@@ -18,6 +18,7 @@
       if (!el.firstChild) el.outerHTML = I.icon(el.getAttribute("data-ico"));
     });
     I.$("gear").title = t("nav.settings");
+    I.$("pageTitle").textContent = t("nav." + current);
   }
 
   I.setLang = function (l) {
@@ -36,17 +37,21 @@
   I.go = function (v) {
     if (ORDER.indexOf(v) < 0) return;
     current = v;
-    document.querySelectorAll("#tabs button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-view") === v); });
+    document.querySelectorAll("#tabs button, .side-nav button").forEach(function (b) {
+      b.classList.toggle("on", b.getAttribute("data-view") === v);
+    });
     I.$("gear").classList.toggle("on", v === "settings");
     ORDER.forEach(function (id) { I.$(id).classList.toggle("on", id === v); });
+    document.body.className = "v-" + v;
+    I.$("pageTitle").textContent = t("nav." + v);
     I.$("main").scrollTop = 0;
     if (I.S) I.views[v].render(I.S, true);
   };
 
   function header(S) {
-    var dot = document.querySelector("#status .dot");
-    dot.className = "dot " + S.status;
-    I.$("statusText").textContent = t("status." + S.status);
+    setStatus(S.status, t("status." + S.status));
+    I.setHTML(I.$("sideData"), esc(t("home.today")) + ": " + esc(t("home.mb", { n: I.num(Math.round(S.mbToday)) })) +
+      "<br>" + esc(t("home.rate")) + ": " + esc(t("home.mbh", { n: I.num(Math.round(S.mbPerHour)) })));
     var u = S.update || {};
     var bar = I.$("updateBar");
     if (u.version) {
@@ -56,6 +61,13 @@
     } else {
       bar.hidden = true;
     }
+  }
+
+  function setStatus(cls, text) {
+    document.querySelectorAll("[data-status]").forEach(function (el) {
+      el.querySelector(".dot").className = "dot " + cls;
+      el.querySelector(".status-text").textContent = text;
+    });
   }
 
   I.render = function () {
@@ -77,8 +89,7 @@
       if (s.lang && s.lang !== I.lang) I.setLang(s.lang);
       I.render();
     }).catch(function () {
-      I.$("statusText").textContent = t("status.offline");
-      document.querySelector("#status .dot").className = "dot";
+      setStatus("", t("status.offline"));
     });
   }
 
@@ -106,6 +117,7 @@
   });
 
   I.lang = guessLang();
+  document.body.className = "v-home";
   applyStatic();
   poll();
   setInterval(poll, 2000);

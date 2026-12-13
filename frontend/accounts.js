@@ -51,12 +51,12 @@
   }
 
   function render(S) {
-    var html = twitchFlow(S) + kickFlow(S) +
+    var html = '<div class="two"><div class="col">' + twitchFlow(S) + kickFlow(S) +
       '<div class="add">' +
       '<button class="btn twitch" data-act="addTwitch">' + esc(t("acc.addTwitch")) + "</button>" +
       '<button class="btn kick" data-act="addKick">' + esc(t("acc.addKick")) + "</button></div>" +
-      "<h2>" + esc(t("acc.title")) + "</h2>" + list(S) +
-      '<div class="safe">' + I.icon("lock") + "<div>" + esc(t("acc.safe")) + "</div></div>";
+      '<div class="safe">' + I.icon("lock") + "<div>" + esc(t("acc.safe")) + "</div></div></div>" +
+      '<div class="col"><h2>' + esc(t("acc.title")) + "</h2>" + list(S) + "</div></div>";
     I.setHTML(I.$("accounts"), html);
   }
 

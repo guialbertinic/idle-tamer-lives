@@ -62,7 +62,6 @@
     st.draft = (S.sources || []).map(function (s) { return { kind: s.kind, on: s.on, url: s.url || "", text: s.text || "" }; });
     st.built = I.lang;
     I.$("settings").innerHTML =
-      '<div class="lead">' + esc(t("set.title")) + "</div>" +
       "<h2>" + esc(t("set.channels")) + '</h2><p class="sub">' + esc(t("set.channelsNote")) + "</p>" +
       '<div class="card" id="sList"></div>' +
       '<div class="actions end" style="margin-top:0"><button class="btn primary" id="sSave">' + esc(t("set.save")) + "</button></div>" +

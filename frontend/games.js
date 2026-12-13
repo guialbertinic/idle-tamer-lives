@@ -50,7 +50,7 @@
   function render(S) {
     var el = I.$("games");
     if (st.editing && el.querySelector("#gName")) return;
-    var html = '<div class="lead">' + esc(t("games.title")) + '</div><p class="sub">' + esc(t("games.intro")) + "</p>" +
+    var html = '<div class="lead narrow-only">' + esc(t("games.title")) + '</div><p class="sub games-head">' + esc(t("games.intro")) + "</p>" +
       '<div class="slots">' + (S.deck || []).map(slot).join("") + "</div>" +
       '<p class="foot-note">' + esc(t("games.foot")) + "</p>";
     I.setHTML(el, html);

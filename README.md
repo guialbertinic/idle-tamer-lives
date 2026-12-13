@@ -6,7 +6,7 @@
 
 ## Português
 
-Programa para Windows que assiste às lives dos parceiros do **Idle Tamer: Digital World** na Twitch e na Kick, com várias contas ao mesmo tempo, e abre o jogo (ou outros jogos) dentro dele, até 4 contas ao mesmo tempo.
+Programa para Windows que assiste às lives dos parceiros do **Idle Tamer: Digital World** na Twitch e na Kick, com várias contas ao mesmo tempo, e abre o jogo (ou outros jogos) dentro dele, até 4 contas ao mesmo tempo. A janela abre grande, pode maximizar e lembra o tamanho; numa janela estreita a tela vira uma coluna só.
 
 Assistindo às lives, as contas ganham pontos de canal. Com esses pontos você resgata as recompensas "Idle Tamer: +15% de …" (XP, Nascimento ou Variante X por 1 h). O bônus cai no login do jogo ligado àquela conta da Twitch ou da Kick.
 
@@ -61,7 +61,7 @@ Projeto independente, sem vínculo com a Twitch, a Kick ou a Bandai Namco. Usa o
 
 ## English
 
-A Windows program that watches the lives of **Idle Tamer: Digital World** partners on Twitch and Kick, with several accounts at once, and opens the game (or other games) inside it, up to 4 accounts at once.
+A Windows program that watches the lives of **Idle Tamer: Digital World** partners on Twitch and Kick, with several accounts at once, and opens the game (or other games) inside it, up to 4 accounts at once. The window opens large, can be maximised and remembers its size; in a narrow window the screen becomes a single column.
 
 While watching, the accounts earn channel points. With them you redeem the "Idle Tamer: +15% …" rewards (XP, Birth or Variant X for 1 h). The bonus goes to the game login linked to that Twitch or Kick account.
 

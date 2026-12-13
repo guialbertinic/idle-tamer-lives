@@ -8,7 +8,7 @@
 
   function build() {
     var el = I.$("bonus");
-    el.innerHTML =
+    el.innerHTML = '<div class="two"><div class="col">' +
       '<div class="notice">' + I.icon("info") + "<div>" + esc(t("bonus.notice")) + "</div></div>" +
       "<h2>" + esc(t("bonus.q1")) + '</h2><div class="tiles" id="bTiles"></div>' +
       "<h2>" + esc(t("bonus.q2")) + '</h2><div class="stepper">' +
@@ -16,9 +16,9 @@
       '<input type="number" id="bHours" min="1" max="100">' +
       '<button data-hours="1" title="' + esc(t("bonus.more")) + '">' + I.icon("plus") + "</button></div>" +
       "<h2>" + esc(t("bonus.q3")) + '</h2><div id="bPicks"></div>' +
-      '<div class="actions"><button class="btn primary block" id="bCheck">' + esc(t("bonus.check")) + "</button></div>" +
-      '<div id="bPlan" style="margin-top:12px"></div>' +
-      "<h2>" + esc(t("bonus.shop")) + '</h2><div id="bShop"></div>';
+      '<div class="actions"><button class="btn primary block" id="bCheck">' + esc(t("bonus.check")) + "</button></div></div>" +
+      '<div class="col"><div id="bPlan"></div>' +
+      "<h2>" + esc(t("bonus.shop")) + '</h2><div id="bShop"></div></div></div>';
     I.$("bHours").value = st.hours;
     st.built = I.lang;
     el.__picks = "";

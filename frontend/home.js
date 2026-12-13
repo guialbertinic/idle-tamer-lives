@@ -25,20 +25,23 @@
 
   function liveCard(a, l) {
     var on = st.player === l.stream;
-    var pts = l.points != null ? I.num(l.points) : "–";
-    return '<div class="card live ' + a.platform + '">' +
+    var pts = l.points != null ? I.num(l.points) : "…";
+    var media = on
+      ? '<div class="media"><div class="player-slot" data-slot="' + esc(l.stream) + '"></div><div class="ctrl">' +
+        '<button class="btn small" data-sound="1">' + I.icon(st.muted ? "mute" : "sound") + esc(st.muted ? t("live.sound") : t("live.mute")) + "</button>" +
+        '<button class="btn small" data-watch="' + esc(l.stream) + '">' + I.icon("x") + esc(t("live.hide")) + "</button></div></div>"
+      : '<button class="media ph" data-watch="' + esc(l.stream) + '"><span class="play">' + I.icon("play") + "</span>" +
+        "<span>" + esc(t("live.watchLive")) + "</span></button>";
+    return '<div class="card live ' + a.platform + '">' + media +
       '<div class="body">' + I.plat(a.platform) +
       '<div class="grow"><div class="name ellip">' + esc(l.channel) + "</div>" +
-      '<div class="meta ellip">' + esc(t("live.as", { name: a.login })) + " · " + esc(l.quality || "…") + " · " +
-      esc(t("live.min", { n: l.minutes })) + "</div></div>" +
+      '<div class="meta ellip">' + esc(t("live.as", { name: a.login })) + "</div></div>" +
       '<div class="pts"><b>' + esc(pts) + "</b><span>" + esc(t("live.pts")) + "</span></div></div>" +
-      (on ? '<div class="player-slot" data-slot="' + esc(l.stream) + '"></div>' : "") +
       '<div class="foot"><span class="dot ' + (l.ok ? "live" : "") + '"></span>' +
-      '<span class="muted small grow">' + esc(I.mb(l.mb)) + " MB</span>" +
-      (on ? '<button class="btn small ghost" data-sound="1">' + I.icon(st.muted ? "mute" : "sound") +
-        esc(st.muted ? t("live.sound") : t("live.mute")) + "</button>" : "") +
-      '<button class="btn small" data-watch="' + esc(l.stream) + '">' + I.icon(on ? "eyeOff" : "eye") +
-      esc(on ? t("live.hide") : t("live.watch")) + "</button></div></div>";
+      '<span class="muted small grow ellip">' + esc(l.quality || "…") + " · " + esc(t("live.min", { n: l.minutes })) +
+      " · " + esc(I.mb(l.mb)) + " MB</span>" +
+      (on ? "" : '<button class="btn small narrow-only" data-watch="' + esc(l.stream) + '">' + I.icon("eye") + esc(t("live.watch")) + "</button>") +
+      "</div></div>";
   }
 
   function acctNote(a) {
@@ -71,14 +74,15 @@
     var el = I.$("home");
     var html = "";
     if (!S.accounts || !S.accounts.length) {
-      html = onboarding() + channels(S);
+      html = '<div class="dash"><div class="dash-main">' + onboarding() + '</div><aside class="dash-side">' + channels(S) + "</aside></div>";
     } else {
-      html = stats(S);
+      var cards = "";
       S.accounts.forEach(function (a) {
-        if (a.lives.length) a.lives.forEach(function (l) { html += liveCard(a, l); });
-        else html += acctNote(a);
+        if (a.lives.length) a.lives.forEach(function (l) { cards += liveCard(a, l); });
+        else cards += acctNote(a);
       });
-      html += channels(S);
+      html = '<div class="dash"><div class="dash-main">' + stats(S) + '<div class="lives">' + cards + "</div></div>" +
+        '<aside class="dash-side">' + channels(S) + "</aside></div>";
     }
     if (el.__html === html) return;
     var player = I.$("player");

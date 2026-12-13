@@ -52,15 +52,20 @@ func runUI() {
 		Assets:  application.AssetOptions{Handler: mux},
 		Windows: application.WindowsOptions{WebviewUserDataPath: webviewDir("ui")},
 	})
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
+	size := loadWinSize()
+	opts := application.WebviewWindowOptions{
 		Title:            childTitle("Idle Tamer Lives"),
-		Width:            480,
-		Height:           780,
-		MinWidth:         400,
-		MinHeight:        520,
+		Width:            size.W,
+		Height:           size.H,
+		MinWidth:         minW,
+		MinHeight:        minH,
 		URL:              "/",
-		BackgroundColour: application.NewRGB(0x14, 0x16, 0x1a),
-	})
+		BackgroundColour: application.NewRGB(0x0c, 0x0f, 0x14),
+	}
+	if size.Max {
+		opts.StartState = application.WindowStateMaximised
+	}
+	keepWinSize(app.Window.NewWithOptions(opts), size)
 	_ = app.Run()
 }
 

@@ -7,28 +7,56 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="top">
+  <!-- wide windows: side menu -->
+  <aside class="side">
     <div class="brand">
       <span class="logo" aria-hidden="true"></span>
       <span class="brand-name">Idle Tamer Lives</span>
     </div>
-    <div class="status" id="status"><span class="dot"></span><span id="statusText"></span></div>
-    <button class="icon-btn" data-view="settings" id="gear"><span class="ico" data-ico="gear"></span></button>
-  </header>
-  <div id="updateBar" class="update-bar" hidden></div>
-  <nav class="tabs" id="tabs">
-    <button data-view="home" class="on"><span class="ico" data-ico="home"></span><span data-t="nav.home"></span></button>
-    <button data-view="accounts"><span class="ico" data-ico="user"></span><span data-t="nav.accounts"></span></button>
-    <button data-view="bonus"><span class="ico" data-ico="gift"></span><span data-t="nav.bonus"></span></button>
-    <button data-view="games"><span class="ico" data-ico="game"></span><span data-t="nav.games"></span></button>
-  </nav>
-  <main id="main">
-    <section class="view on" id="home"></section>
-    <section class="view" id="accounts"></section>
-    <section class="view" id="bonus"></section>
-    <section class="view" id="games"></section>
-    <section class="view" id="settings"></section>
-  </main>
+    <nav class="side-nav">
+      <button data-view="home" class="on"><span class="ico" data-ico="home"></span><span data-t="nav.home"></span></button>
+      <button data-view="accounts"><span class="ico" data-ico="user"></span><span data-t="nav.accounts"></span></button>
+      <button data-view="bonus"><span class="ico" data-ico="gift"></span><span data-t="nav.bonus"></span></button>
+      <button data-view="games"><span class="ico" data-ico="game"></span><span data-t="nav.games"></span></button>
+      <span class="side-gap"></span>
+      <button data-view="settings"><span class="ico" data-ico="gear"></span><span data-t="nav.settings"></span></button>
+    </nav>
+    <div class="side-foot">
+      <div class="status" data-status><span class="dot"></span><span class="status-text"></span></div>
+      <div class="side-data" id="sideData"></div>
+    </div>
+  </aside>
+
+  <div class="app">
+    <!-- narrow windows: top bar and tabs -->
+    <header class="top">
+      <div class="brand">
+        <span class="logo" aria-hidden="true"></span>
+        <span class="brand-name">Idle Tamer Lives</span>
+      </div>
+      <div class="status" data-status><span class="dot"></span><span class="status-text"></span></div>
+      <button class="icon-btn" data-view="settings" id="gear"><span class="ico" data-ico="gear"></span></button>
+    </header>
+    <nav class="tabs" id="tabs">
+      <button data-view="home" class="on"><span class="ico" data-ico="home"></span><span data-t="nav.home"></span></button>
+      <button data-view="accounts"><span class="ico" data-ico="user"></span><span data-t="nav.accounts"></span></button>
+      <button data-view="bonus"><span class="ico" data-ico="gift"></span><span data-t="nav.bonus"></span></button>
+      <button data-view="games"><span class="ico" data-ico="game"></span><span data-t="nav.games"></span></button>
+    </nav>
+
+    <main id="main">
+      <div class="page">
+        <div class="page-head"><h1 id="pageTitle"></h1></div>
+        <div id="updateBar" class="update-bar" hidden></div>
+        <section class="view on" id="home"></section>
+        <section class="view" id="accounts"></section>
+        <section class="view" id="bonus"></section>
+        <section class="view" id="games"></section>
+        <section class="view" id="settings"></section>
+      </div>
+    </main>
+  </div>
+
   <div id="toast" class="toast" role="status"></div>
   <script src="vendor/hls.light.min.js"></script>
   <script src="i18n.js"></script>
