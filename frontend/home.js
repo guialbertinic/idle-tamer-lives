@@ -9,6 +9,7 @@
     var c = { accts: (S.accounts || []).length, lives: 0, twitch: 0, kick: 0, games: 0 };
     (S.accounts || []).forEach(function (a) { c.lives += a.lives.length; c[a.platform] += a.lives.length; });
     (S.deck || []).forEach(function (d) { if (d.open) c.games++; });
+    c.on = (S.games || []).filter(function (g) { return g.on; }).length;
     return c;
   }
 
@@ -27,7 +28,7 @@
       tile("tv", "kick", "Kick", "+" + I.num(s.kick || 0), t("home.livesPts", { n: c.kick })) +
       tile("chest", "", t("home.chests"), I.num(today.chests || 0), t("home.today")) +
       tile("clock", "", t("home.watched"), I.dur(today.minutes), t("home.today")) +
-      tile("game", "", t("nav.games"), c.games + " / " + (S.deck || []).length, t("home.gamesOpen")) +
+      tile("game", "", t("nav.games"), c.on + " / " + (S.games || []).length, t("home.gamesOn")) +
       "</div></div>";
   }
 

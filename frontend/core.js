@@ -3,7 +3,23 @@
 (function () {
   "use strict";
 
-  var I = (window.ITL = { S: null, lang: "pt", views: {} });
+  var I = (window.ITL = { S: null, lang: "pt", views: {}, game: localStorage.getItem("itl.game") || "idletamer" });
+
+  // curGame is the game whose pages are shown (Accounts, Streamers, Bonus).
+  I.curGame = function (S) {
+    var gs = (S && S.games) || [];
+    return gs.filter(function (g) { return g.id === I.game; })[0] || gs[0] || null;
+  };
+  var GAME_COLORS = ["#8b5cf6", "#d9822b", "#2aa876", "#2f8fd8", "#d94f70", "#3fb3b0", "#b08a2e"];
+  // gameMono is a game's square: the program's mark for the partner game,
+  // the name's first letter in a color of its own for the others.
+  I.gameMono = function (g, cls) {
+    if (g.partner) return '<span class="mono gmono partner ' + (cls || "") + '"><span class="logo"></span></span>';
+    var h = 0;
+    for (var i = 0; i < g.id.length; i++) h = (h * 31 + g.id.charCodeAt(i)) >>> 0;
+    return '<span class="mono gmono ' + (cls || "") + '" style="background:' + GAME_COLORS[h % GAME_COLORS.length] + '">' +
+      I.esc((g.name || "?")[0].toUpperCase()) + "</span>";
+  };
 
   I.t = function (key, vars) {
     var d = window.I18N[I.lang] || window.I18N.en;
@@ -115,12 +131,27 @@
   I.busy = function (btn, promise) {
     if (btn) { btn.classList.add("busy"); btn.disabled = true; }
     return promise.catch(function (e) {
-      I.toast(I.t("err.generic", { e: e.message || e }));
+      var code = String(e.message || e), known = I.t("err." + code);
+      I.toast(known !== "err." + code ? known : I.t("err.generic", { e: code }));
       throw e;
     }).finally(function () {
       if (btn && btn.isConnected) { btn.classList.remove("busy"); btn.disabled = false; }
     });
   };
+
+  // ---------- windows on top of the page ----------
+  // modal shows a small window over everything (the notices stay above it).
+  I.modal = function (html) {
+    var el = I.$("modal");
+    el.innerHTML = '<div class="modal-box" role="dialog" aria-modal="true">' + html + "</div>";
+    el.hidden = false;
+    var f = el.querySelector("input, textarea, button.primary");
+    if (f) f.focus();
+  };
+  I.closeModal = function () { var el = I.$("modal"); el.hidden = true; el.innerHTML = ""; };
+  I.modalOpen = function () { return !I.$("modal").hidden; };
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && I.modalOpen()) I.closeModal(); });
+  document.addEventListener("mousedown", function (ev) { if (ev.target.id === "modal") I.closeModal(); });
 
   // refresh reads the state again and redraws.
   I.refresh = function () {

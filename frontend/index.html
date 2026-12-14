@@ -16,10 +16,8 @@
     <nav class="side-nav">
       <button data-view="home" class="on"><span class="ico" data-ico="home"></span><span data-t="nav.home"></span></button>
       <button data-view="activity"><span class="ico" data-ico="bell"></span><span data-t="nav.activity"></span><span class="badge-n" data-unread></span></button>
-      <button data-view="channels"><span class="ico" data-ico="tv"></span><span data-t="nav.channels"></span></button>
-      <button data-view="bonus"><span class="ico" data-ico="gift"></span><span data-t="nav.bonus"></span></button>
-      <button data-view="games"><span class="ico" data-ico="game"></span><span data-t="nav.games"></span></button>
-      <div class="sub-list" id="gameMenu"></div>
+      <div class="side-label"><span data-t="nav.myGames"></span></div>
+      <div class="game-list" id="gameMenu"></div>
       <span class="side-gap"></span>
       <button data-view="accounts"><span class="ico" data-ico="user"></span><span data-t="nav.accounts"></span></button>
       <button data-view="settings"><span class="ico" data-ico="gear"></span><span data-t="nav.settings"></span></button>
@@ -38,21 +36,22 @@
         <span class="brand-name">Idle Tamer Lives</span>
       </div>
       <div class="status" data-status><span class="dot"></span><span class="status-text"></span></div>
+      <button class="icon-btn" data-game-add="1" id="topAdd"><span class="ico" data-ico="plus"></span></button>
       <button class="icon-btn" data-view="accounts" id="acctBtn"><span class="ico" data-ico="user"></span></button>
       <button class="icon-btn" data-view="settings" id="gear"><span class="ico" data-ico="gear"></span></button>
     </header>
     <nav class="tabs" id="tabs">
       <button data-view="home" class="on"><span class="ico" data-ico="home"></span><span data-t="nav.home"></span></button>
       <button data-view="activity"><span class="ico" data-ico="bell"></span><span data-t="nav.activity"></span><span class="badge-n" data-unread></span></button>
-      <button data-view="channels"><span class="ico" data-ico="tv"></span><span data-t="nav.channels"></span></button>
-      <button data-view="bonus"><span class="ico" data-ico="gift"></span><span data-t="nav.bonus"></span></button>
       <button data-view="games"><span class="ico" data-ico="game"></span><span data-t="nav.games"></span></button>
+      <button data-view="accounts"><span class="ico" data-ico="user"></span><span data-t="nav.accounts"></span></button>
     </nav>
 
     <main id="main">
       <div class="page">
         <div class="page-head"><h1 id="pageTitle"></h1></div>
         <div id="updateBar" class="update-bar" hidden></div>
+        <div id="gameHead" class="game-head"></div>
         <section class="view on" id="home"></section>
         <section class="view" id="activity"></section>
         <section class="view" id="channels"></section>
@@ -65,10 +64,12 @@
     <footer class="foot-bar" id="footBar"></footer>
   </div>
 
+  <div id="modal" class="modal" hidden></div>
   <div id="toast" class="toast" role="status"></div>
   <script src="vendor/hls.light.min.js"></script>
   <script src="i18n.js"></script>
   <script src="core.js"></script>
+  <script src="gamepage.js"></script>
   <script src="activity.js"></script>
   <script src="home.js"></script>
   <script src="channels.js"></script>

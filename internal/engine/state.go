@@ -32,7 +32,8 @@ type ChannelView struct {
 	Login    string `json:"login"`
 	URL      string `json:"url"`
 	Live     *bool  `json:"live"`
-	Source   string `json:"source"`
+	Game     string `json:"game"`
+	Official bool   `json:"official,omitempty"` // from the partner game's own list
 	Avatar   string `json:"avatar,omitempty"`
 	Today    int    `json:"today"`
 	// Accts is each account of the same site in this channel.
@@ -46,17 +47,30 @@ type ChanAcct struct {
 	Watching bool   `json:"watching"`
 }
 
-type SourceView struct {
-	store.Source
-	Count int    `json:"count"`
-	Error string `json:"error,omitempty"`
-}
-
 type CardView struct {
 	store.Card
+	Game  string `json:"game"`
 	Open  bool   `json:"open"`
 	Title string `json:"title"`
 	MB    int    `json:"mb"`
+}
+
+// GameView is a game with how its streamers are doing.
+type GameView struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	URL      string `json:"url"`
+	Partner  bool   `json:"partner"`
+	On       bool   `json:"on"`
+	Channels string `json:"channels"`
+	Count    int    `json:"count"`    // streamers
+	Live     int    `json:"live"`     // streamers live now
+	Watching int    `json:"watching"` // streamers being watched
+	Today    int    `json:"today"`    // points earned today in its streamers
+	Slots    []int  `json:"slots"`    // its accounts, in order
+	Open     int    `json:"open"`     // accounts open
+	MB       int    `json:"mb"`       // memory of its open accounts
+	Error    bool   `json:"error,omitempty"`
 }
 
 type State struct {
@@ -64,7 +78,7 @@ type State struct {
 	Status       string        `json:"status"` // "ok" | "login" | "idle"
 	Accounts     []AccountView `json:"accounts"`
 	Channels     []ChannelView `json:"channels"`
-	Sources      []SourceView  `json:"sources"`
+	Games        []GameView    `json:"games"`
 	Deck         []CardView    `json:"deck"`
 	Lang         string        `json:"lang"`
 	LivesPerAcct int           `json:"livesPerAccount"`
@@ -152,13 +166,21 @@ func (e *Engine) Snapshot() State {
 		}
 		s.Accounts = append(s.Accounts, av)
 	}
-	for _, c := range e.candidatesLocked(cfg) {
-		cv := ChannelView{Platform: c.Platform, Login: c.Login, URL: c.URL, Source: cfg.Sources[c.source].Kind,
+	games := make([]GameView, len(cfg.Games))
+	for i, g := range cfg.Games {
+		games[i] = GameView{ID: g.ID, Name: g.Name, URL: g.URL, Partner: g.Partner, On: g.On, Channels: g.Channels,
+			Slots: []int{}, Error: e.listErr[g.ID] != ""}
+	}
+	s.Channels = []ChannelView{}
+	for _, c := range e.candidatesLocked(cfg, false) {
+		cv := ChannelView{Platform: c.Platform, Login: c.Login, URL: c.URL, Game: cfg.Games[c.game].ID, Official: c.official,
 			Avatar: e.stats.avatar(c.Key()), Today: e.stats.channelToday(c.Key()), Accts: []ChanAcct{}}
 		if c.known {
 			live := c.live
 			cv.Live = &live
 		}
+		gv := &games[c.game]
+		watching := false
 		for _, id := range e.order {
 			x := e.accts[id]
 			if x == nil || x.Platform != c.Platform {
@@ -168,24 +190,32 @@ func (e *Engine) Snapshot() State {
 			if p, ok := x.points[c.Login]; ok {
 				ca.Points = &p
 			}
+			watching = watching || ca.Watching
 			cv.Accts = append(cv.Accts, ca)
 		}
+		gv.Count++
+		if c.known && c.live {
+			gv.Live++
+		}
+		if watching {
+			gv.Watching++
+		}
+		gv.Today += cv.Today
 		s.Channels = append(s.Channels, cv)
 	}
-	for _, src := range cfg.Sources {
-		sv := SourceView{Source: src}
-		if src.Kind == "mine" {
-			sv.Count = len(parseMineCount(src.Text))
-		} else {
-			sv.Count = len(e.lists[sourceID(src)])
-			sv.Error = e.listErr[sourceID(src)]
+	for i, g := range cfg.Games {
+		for _, c := range g.Slots {
+			open := e.cards[c.ID].Alive()
+			mb := e.use.view.CardMB[c.ID]
+			s.Deck = append(s.Deck, CardView{Card: c, Game: g.ID, Open: open, Title: cardTitle(c.ID, g.Name), MB: mb})
+			games[i].Slots = append(games[i].Slots, c.ID)
+			if open {
+				games[i].Open++
+				games[i].MB += mb
+			}
 		}
-		s.Sources = append(s.Sources, sv)
 	}
-	for _, c := range cfg.Deck {
-		s.Deck = append(s.Deck, CardView{Card: c, Open: e.cards[c.ID].Alive(),
-			Title: cardTitle(c.ID, c.Name, c.URL), MB: e.use.view.CardMB[c.ID]})
-	}
+	s.Games = games
 	s.Update = e.updateViewLocked()
 	s.Stats = e.stats.view()
 	s.Usage = e.use.view

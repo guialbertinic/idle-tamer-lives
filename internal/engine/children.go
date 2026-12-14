@@ -1,12 +1,10 @@
 package engine
 
 import (
-	neturl "net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -51,6 +49,17 @@ func (c *Child) Close() {
 }
 
 func (c *Child) Focus() { winutil.Focus(c.Title) }
+
+// Wait waits for the process to end, for at most d.
+func (c *Child) Wait(d time.Duration) {
+	if c == nil {
+		return
+	}
+	select {
+	case <-c.done:
+	case <-time.After(d):
+	}
+}
 
 // ChildEnv is given to every child (the local API address and its key).
 var ChildEnv []string
@@ -111,16 +120,11 @@ func (e *Engine) UIOpen() bool {
 // OpenCard opens a deck card: the game with that card's own browser
 // profile. Unless float, it starts hidden and the main window shows it inside.
 func (e *Engine) OpenCard(id int, float bool) {
-	cfg := e.st.Config()
-	var title, url string
-	for _, c := range cfg.Deck {
-		if c.ID == id {
-			title, url = cardTitle(c.ID, c.Name, c.URL), c.URL
-		}
-	}
-	if url == "" {
+	g, _, ok := e.st.Config().Card(id)
+	if !ok || g.URL == "" {
 		return
 	}
+	title, url := cardTitle(id, g.Name), g.URL
 	e.mu.Lock()
 	if old := e.cards[id]; old.Alive() {
 		e.mu.Unlock()
@@ -153,11 +157,7 @@ func (e *Engine) CloseCard(id int) {
 // MuteCard turns a game's sound off or on (the game applies it within a second).
 func (e *Engine) MuteCard(id int, muted bool) error {
 	err := e.st.Update(func(c *store.Config) {
-		for i := range c.Deck {
-			if c.Deck[i].ID == id {
-				c.Deck[i].Muted = muted
-			}
-		}
+		forCard(c, id, func(s *store.Card) { s.Muted = muted })
 	})
 	e.changed()
 	return err
@@ -165,25 +165,27 @@ func (e *Engine) MuteCard(id int, muted bool) error {
 
 // CardMuted tells a game whether its sound is off.
 func (e *Engine) CardMuted(id int) bool {
-	for _, c := range e.st.Config().Deck {
-		if c.ID == id {
-			return c.Muted
-		}
-	}
-	return false
+	_, s, _ := e.st.Config().Card(id)
+	return s.Muted
 }
 
-func cardTitle(id int, name, site string) string {
-	if name == "" {
-		if u, err := neturl.Parse(site); err == nil {
-			name = strings.TrimPrefix(u.Host, "www.")
-		}
-	}
+func cardTitle(id int, game string) string {
 	t := "Deck " + strconv.Itoa(id)
-	if name != "" {
-		t += " - " + name
+	if game != "" {
+		t += " - " + game
 	}
 	return t
+}
+
+// forCard changes one account of any game.
+func forCard(c *store.Config, id int, fn func(*store.Card)) {
+	for gi := range c.Games {
+		for si := range c.Games[gi].Slots {
+			if c.Games[gi].Slots[si].ID == id {
+				fn(&c.Games[gi].Slots[si])
+			}
+		}
+	}
 }
 
 // CloseChildren closes every window (when the program quits).

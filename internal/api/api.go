@@ -104,6 +104,59 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				reply(w, p, err)
 			}
 		}
+	case "POST /api/game/add":
+		var b engine.NewGame
+		if read(w, r, &b) {
+			id, err := s.E.AddGame(b)
+			reply(w, map[string]string{"id": id}, err)
+		}
+	case "POST /api/game/edit", "POST /api/game/remove", "POST /api/game/start", "POST /api/game/stop",
+		"POST /api/game/channels", "POST /api/game/slot":
+		var b struct {
+			ID       string
+			Name     string
+			URL      string
+			Channels string
+		}
+		if read(w, r, &b) {
+			var err error
+			switch r.URL.Path {
+			case "/api/game/edit":
+				err = s.E.EditGame(b.ID, b.Name, b.URL)
+			case "/api/game/remove":
+				err = s.E.RemoveGame(b.ID)
+			case "/api/game/start":
+				err = s.E.StartGame(b.ID)
+			case "/api/game/stop":
+				err = s.E.StopGame(b.ID)
+			case "/api/game/channels":
+				err = s.E.SetChannels(b.ID, b.Channels)
+			case "/api/game/slot":
+				var id int
+				id, err = s.E.AddSlot(b.ID)
+				reply(w, map[string]int{"id": id}, err)
+				return
+			}
+			reply(w, ok, err)
+		}
+	case "POST /api/slot/remove", "POST /api/slot/name", "POST /api/slot/float":
+		var b struct {
+			ID    int
+			Name  string
+			Float bool
+		}
+		if read(w, r, &b) {
+			var err error
+			switch r.URL.Path {
+			case "/api/slot/remove":
+				err = s.E.RemoveSlot(b.ID)
+			case "/api/slot/name":
+				err = s.E.RenameSlot(b.ID, b.Name)
+			case "/api/slot/float":
+				err = s.E.SetFloat(b.ID, b.Float)
+			}
+			reply(w, ok, err)
+		}
 	case "POST /api/deck/open", "POST /api/deck/close":
 		var b struct {
 			ID    int

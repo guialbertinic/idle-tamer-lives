@@ -55,7 +55,11 @@
       '<div class="add">' +
       '<button class="btn twitch" data-act="addTwitch">' + esc(t("acc.addTwitch")) + "</button>" +
       '<button class="btn kick" data-act="addKick">' + esc(t("acc.addKick")) + "</button></div>" +
-      '<div class="safe">' + I.icon("lock") + "<div>" + esc(t("acc.safe")) + "</div></div></div>" +
+      '<div class="safe">' + I.icon("lock") + "<div>" + esc(t("acc.safe")) + "</div></div>" +
+      '<div class="card opts"><div class="opt grow"><div class="grow"><div class="title">' + esc(t("set.lives")) + '</div><div class="desc">' +
+      esc(t("acc.livesNote")) + '</div></div><div class="seg">' + [1, 2].map(function (n) {
+        return '<button data-lives="' + n + '"' + (S.livesPerAccount === n ? ' class="on"' : "") + ">" + n + "</button>";
+      }).join("") + "</div></div></div></div>" +
       '<div class="col"><h2>' + esc(t("acc.title")) + "</h2>" + list(S) + "</div></div>";
     I.setHTML(I.$("accounts"), html);
   }
@@ -79,6 +83,7 @@
       });
       return true;
     }
+    if (a("data-lives")) { I.busy(b, I.api("POST", "/api/settings", { livesPerAccount: Number(a("data-lives")) })).then(I.refresh); return true; }
     if (a("data-remove")) { st.removing = a("data-remove"); render(I.S); return true; }
     if (a("data-remove-no")) { st.removing = ""; render(I.S); return true; }
     if (a("data-remove-yes")) {

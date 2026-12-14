@@ -20,6 +20,7 @@
     });
     I.$("gear").title = t("nav.settings");
     I.$("acctBtn").title = t("nav.accounts");
+    I.$("topAdd").title = t("gm.add");
     I.$("pageTitle").textContent = t("nav." + current);
   }
 
@@ -44,7 +45,7 @@
       b.classList.toggle("on", b.getAttribute("data-view") === v);
     });
     ORDER.forEach(function (id) { I.$(id).classList.toggle("on", id === v); });
-    document.body.className = "v-" + v;
+    document.body.className = "v-" + v + (I.isGameView(v) ? " gv" : "");
     I.$("pageTitle").textContent = t("nav." + v);
     I.$("main").scrollTop = 0;
     if (I.S) { I.views[v].render(I.S, true); header(I.S); }
@@ -61,6 +62,7 @@
       el.textContent = n > 99 ? "99+" : n ? String(n) : "";
     });
     I.setHTML(I.$("gameMenu"), I.gameMenu(S));
+    I.renderGameHead(S);
     var u = S.usage || {}, parts = [];
     if (u.ramMb) {
       parts.push(t("foot.program", { n: I.num(u.programMb) }));
@@ -121,6 +123,7 @@
     if (a("data-go")) { I.go(a("data-go")); return; }
     if (a("data-upd-install")) { I.installUpdate(b); return; }
     if (a("data-slot-go")) { I.views.games.click(b, a); return; }
+    if (I.gamePage.click(b, a)) return;
     var v = I.views[current];
     if (v && v.click && v.click(b, a)) return;
     // buttons shared by several views (re-login from Home)

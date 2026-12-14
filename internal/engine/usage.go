@@ -88,7 +88,7 @@ func (e *Engine) readAvatars(ctx context.Context) {
 	var twNeed, kickNeed []string
 	now := time.Now()
 	e.stats.mu.Lock()
-	for _, c := range e.candidatesLocked(cfg) {
+	for _, c := range e.candidatesLocked(cfg, false) {
 		key := c.Key()
 		if e.stats.f.Avatars[key] != "" || now.Sub(e.stats.tried[key]) < 12*time.Hour {
 			continue

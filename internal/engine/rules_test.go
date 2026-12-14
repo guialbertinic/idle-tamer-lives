@@ -23,19 +23,18 @@ func TestBonusKind(t *testing.T) {
 	}
 }
 
-func TestCardURL(t *testing.T) {
+func TestSiteURL(t *testing.T) {
 	ok := map[string]string{
-		"":                    "https://play.idletamer.com",
 		"example.com":         "https://example.com",
 		" https://a.b/c?d=1 ": "https://a.b/c?d=1",
 	}
 	for in, want := range ok {
-		if got, err := cardURL(in); err != nil || got != want {
+		if got, err := siteURL(in); err != nil || got != want {
 			t.Errorf("%q: got %q %v, want %q", in, got, err, want)
 		}
 	}
-	for _, in := range []string{"http://example.com", "javascript:alert(1)", "file:///c:/x", "https://"} {
-		if got, err := cardURL(in); err == nil {
+	for _, in := range []string{"http://example.com", "javascript:alert(1)", "file:///c:/x", "https://", ""} {
+		if got, err := siteURL(in); err == nil {
 			t.Errorf("%q: accepted as %q", in, got)
 		}
 	}

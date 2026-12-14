@@ -1,5 +1,6 @@
-// Channels: every channel in the lists, who is watching each one, the
-// points of each account, and the history of the points earned.
+// A game's streamers: its official list (partner game) and the ones the
+// player added, who is watching each one, the points of each account, and
+// the history of the points earned.
 (function () {
   "use strict";
   var I = window.ITL, t = I.t, esc = I.esc;
@@ -15,6 +16,8 @@
 
   function row(c) {
     var s = state(c);
+    var del = c.official ? "" : '<button class="icon-btn small" data-ch-remove="' + esc(c.platform + "/" + c.login) + '" title="' +
+      esc(t("gm.removeCh")) + '">' + I.icon("x") + "</button>";
     var chips = c.accts.map(function (a) {
       var pts = a.points != null ? I.num(a.points) : "–";
       return '<span class="acc-chip' + (a.watching ? " on" : "") + '"><span class="dot' + (a.watching ? " live" : "") + '"></span>' +
@@ -23,24 +26,24 @@
     return '<div class="ch-row ' + s[0] + '">' + I.avatar(c.platform, c.login, c.avatar) +
       '<div class="grow"><div class="ch-name"><a class="ellip" data-open-url="' + esc(c.url) + '">' + esc(c.login) + "</a></div>" +
       '<div class="ch-state ' + s[0] + '">' + esc(s[1]) + (c.today ? " · +" + esc(I.num(c.today)) + " " + esc(t("chs.today")) : "") + "</div>" +
-      (chips ? '<div class="chips-row">' + chips + "</div>" : "") + "</div></div>";
+      (chips ? '<div class="chips-row">' + chips + "</div>" : "") + "</div>" + del + "</div>";
   }
 
-  function options(S) {
-    var partners = (S.sources || []).filter(function (s) { return s.kind === "partners"; })[0];
-    return '<div class="card opts">' +
-      '<div class="opt"><span>' + esc(t("set.lives")) + '</span><div class="seg">' +
-      [1, 2].map(function (n) { return '<button data-lives="' + n + '"' + (S.livesPerAccount === n ? ' class="on"' : "") + ">" + n + "</button>"; }).join("") +
-      "</div></div>" +
-      '<label class="opt"><span>' + esc(t("set.src.partners")) + '</span><span class="switch"><input type="checkbox" id="cPartners"' +
-      (partners && partners.on ? " checked" : "") + '><span class="track"></span></span></label>' +
+  function options(S, g, list) {
+    var official = list.filter(function (c) { return c.official; }).length;
+    var note = "";
+    if (g.partner) {
+      note = '<div class="opt official">' + I.icon("check") + "<span>" + esc(t("gm.official", { game: g.name, n: official })) +
+        (g.error ? " " + esc(t("gm.officialErr")) : "") + "</span></div>";
+    }
+    return '<div class="card opts">' + note +
       '<div class="opt grow add-ch"><input type="text" id="cAdd" maxlength="120" placeholder="' + esc(t("chs.addHint")) + '">' +
-      '<button class="btn" id="cAddBtn">' + I.icon("plus") + esc(t("chs.add")) + "</button></div></div>";
+      '<button class="btn" id="cAddBtn">' + I.icon("plus") + esc(t("chs.add")) + "</button></div></div>" +
+      (g.on ? "" : '<div class="notice">' + I.icon("info") + "<div>" + esc(t("gm.offNote")) + "</div></div>");
   }
 
-  function side(S) {
-    var s = S.stats || {}, today = s.today || {}, lives = 0;
-    (S.accounts || []).forEach(function (a) { lives += a.lives.length; });
+  function side(S, g, list) {
+    var s = S.stats || {};
     var hist = (s.history || []).slice(-st.days);
     var max = Math.max.apply(null, hist.map(function (d) { return d.points; }).concat([1]));
     var total = hist.reduce(function (n, d) { return n + d.points; }, 0);
@@ -49,14 +52,16 @@
       var h = Math.round(d.points / max * 100);
       return '<div class="bar" title="' + esc(d.day.slice(8) + "/" + d.day.slice(5, 7) + ": " + I.num(d.points)) + '"><i style="height:' + h + '%"></i></div>';
     }).join("");
-    var top = (s.top || []);
+    var mine = {};
+    list.forEach(function (c) { mine[c.platform + ":" + c.login] = true; });
+    var top = (s.top || []).filter(function (c) { return mine[c.platform + ":" + c.login]; });
     var topMax = top.length ? top[0].points : 1;
-    return '<div class="card panel"><h3>' + esc(t("act.today")) + '</h3><div class="kv">' +
-      '<div><span>' + esc(t("chs.points")) + "</span><b>+" + esc(I.num(today.points || 0)) + "</b></div>" +
-      '<div><span>' + esc(t("home.watched")) + "</span><b>" + esc(I.dur(today.minutes)) + "</b></div>" +
-      '<div><span>' + esc(t("home.chests")) + "</span><b>" + esc(I.num(today.chests || 0)) + "</b></div>" +
-      '<div><span>' + esc(t("chs.livesNow")) + "</span><b>" + lives + "</b></div></div></div>" +
-      '<div class="card panel"><div class="panel-head"><h3>' + esc(t("chs.history")) + '</h3><div class="seg small">' +
+    return '<div class="card panel"><h3>' + esc(t("gm.todayGame")) + '</h3><div class="kv">' +
+      '<div><span>' + esc(t("chs.points")) + "</span><b>+" + esc(I.num(g.today || 0)) + "</b></div>" +
+      '<div><span>' + esc(t("chs.livesNow")) + "</span><b>" + g.watching + "</b></div>" +
+      '<div><span>' + esc(t("ch.live")) + "</span><b>" + g.live + "</b></div>" +
+      '<div><span>' + esc(t("gm.tab.streamers")) + "</span><b>" + g.count + "</b></div></div></div>" +
+      '<div class="card panel"><div class="panel-head"><h3>' + esc(t("chs.historyAll")) + '</h3><div class="seg small">' +
       [7, 30].map(function (n) { return '<button data-days="' + n + '"' + (st.days === n ? ' class="on"' : "") + ">" + esc(t("chs.days", { n: n })) + "</button>"; }).join("") +
       '</div></div><div class="kv two-col"><div><span>' + esc(t("chs.lastDays", { n: st.days })) + "</span><b>+" + esc(I.num(total)) + "</b></div>" +
       "<div><span>" + esc(t("chs.best")) + "</span><b>" + (best.points ? "+" + esc(I.num(best.points)) : "–") + "</b></div></div>" +
@@ -69,7 +74,9 @@
   }
 
   function render(S) {
-    var all = S.channels || [];
+    var g = I.curGame(S);
+    if (!g) return;
+    var all = (S.channels || []).filter(function (c) { return c.game === g.id; });
     var list = all.filter(function (c) { return st.filter === "all" || c.platform === st.filter; });
     var rank = function (c) { return c.accts.some(function (a) { return a.watching; }) ? 0 : c.live === true ? 1 : c.live == null ? 2 : 3; };
     list = list.slice().sort(function (x, y) { return rank(x) - rank(y); });
@@ -78,11 +85,11 @@
       return '<button class="fchip' + (st.filter === f ? " on" : "") + '" data-chfilter="' + f + '">' +
         esc(f === "all" ? t("act.f.all") : f === "twitch" ? "Twitch" : "Kick") + '<span class="n">' + liveN(f) + "</span></button>";
     }).join("");
-    var html = options(S) + '<div class="dash"><div class="dash-main"><div class="sec-head"><div class="fchips">' + chips + '</div><span class="count">' +
+    var html = options(S, g, all) + '<div class="dash"><div class="dash-main"><div class="sec-head"><div class="fchips">' + chips + '</div><span class="count">' +
       esc(t("ch.count", { live: liveN("all"), n: all.length })) + "</span></div>" +
       (list.length ? '<div class="card ch-list">' + list.slice(0, 300).map(row).join("") + "</div>"
-        : '<div class="card muted">' + esc(t("ch.empty")) + "</div>") +
-      '</div><aside class="dash-side">' + side(S) + "</aside></div>";
+        : '<div class="card muted">' + esc(t("gm.noStreamers")) + "</div>") +
+      '</div><aside class="dash-side">' + side(S, g, all) + "</aside></div>";
     var el = I.$("channels");
     var add = I.$("cAdd"), keep = add ? add.value : "", focused = add && document.activeElement === add;
     I.setHTML(el, html);
@@ -96,38 +103,40 @@
     return m ? m[1] + "/" + m[2] : null;
   }
 
-  function sources(S, fn) {
-    var d = (S.sources || []).map(function (s) { return { kind: s.kind, on: s.on, url: s.url || "", text: s.text || "" }; });
-    fn(d);
-    return d;
+  // lineKey reads a line of a game's list the way the program does, so a
+  // channel can be taken out of it.
+  function lineKeys(line) {
+    var l = line.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^(www\.|m\.)/, "").replace(/\/+$/, "");
+    if (!l || l[0] === "#") return [];
+    var m = l.match(/^(twitch\.tv\/|kick\.com\/|twitch:|kick:)?([^/?#]+)/);
+    if (!m) return [];
+    var who = m[2];
+    if (!m[1]) return ["twitch/" + who, "kick/" + who];
+    return [(m[1].indexOf("twitch") === 0 ? "twitch/" : "kick/") + who];
   }
 
-  function save(body, btn) { return I.busy(btn, I.api("POST", "/api/settings", body)).then(I.refresh); }
+  function saveList(g, text, btn) {
+    return I.busy(btn, I.api("POST", "/api/game/channels", { id: g.id, channels: text })).then(I.refresh);
+  }
 
   function click(b, a) {
+    var g = I.curGame(I.S);
     if (a("data-chfilter")) { st.filter = a("data-chfilter"); render(I.S); return true; }
     if (a("data-days")) { st.days = Number(a("data-days")); render(I.S); return true; }
-    if (a("data-lives")) { save({ livesPerAccount: Number(a("data-lives")) }, null); return true; }
-    if (b.id === "cAddBtn") {
+    if (b.id === "cAddBtn" && g) {
       var ch = parseChannel(I.$("cAdd").value);
       if (!ch) { I.toast(t("chs.badChannel")); return true; }
-      var d = sources(I.S, function (d) {
-        d.forEach(function (s) {
-          if (s.kind !== "mine") return;
-          s.on = true;
-          if (s.text.toLowerCase().split(/\s+/).indexOf(ch) < 0) s.text = (s.text.trim() ? s.text.trim() + "\n" : "") + ch;
-        });
-      });
-      save({ sources: d }, b).then(function () { I.$("cAdd").value = ""; I.toast(t("chs.added"), true); });
+      var key = ch.replace(".tv", "").replace(".com", "");
+      var has = (g.channels || "").split("\n").some(function (l) { return lineKeys(l).indexOf(key) >= 0; });
+      if (has) { I.$("cAdd").value = ""; return true; }
+      var text = ((g.channels || "").trim() ? g.channels.trim() + "\n" : "") + ch;
+      saveList(g, text, b).then(function () { I.$("cAdd").value = ""; I.toast(t("chs.added"), true); });
       return true;
     }
-    return false;
-  }
-
-  function change(el) {
-    if (el.id === "cPartners") {
-      save({ sources: sources(I.S, function (d) { d.forEach(function (s) { if (s.kind === "partners") s.on = el.checked; }); }) }, null)
-        .catch(function () { el.checked = !el.checked; });
+    if (a("data-ch-remove") && g) {
+      var k = a("data-ch-remove");
+      var kept = (g.channels || "").split("\n").filter(function (l) { return lineKeys(l).indexOf(k) < 0; });
+      saveList(g, kept.join("\n"), b);
       return true;
     }
     return false;
@@ -141,5 +150,5 @@
     if (a) I.api("POST", "/api/open", { url: a.getAttribute("data-open-url") }).catch(function () {});
   });
 
-  I.views.channels = { render: render, click: click, change: change };
+  I.views.channels = { render: render, click: click };
 })();

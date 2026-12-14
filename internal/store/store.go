@@ -4,8 +4,11 @@ package store
 
 import (
 	"encoding/json"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"sync"
 
 	"idle-tamer-lives/internal/secure"
@@ -21,55 +24,98 @@ type Account struct {
 	UserID   string `json:"userId"`
 }
 
-// Source is a list of channels. Kind: "partners" (our list), "mine"
-// (pasted by hand) or "url" (another game's list, same JSON format).
+// Source was a channel list of the first versions (read once, to move its
+// channels into the Idle Tamer game).
 type Source struct {
-	Kind    string `json:"kind"`
-	On      bool   `json:"on"`
-	URL     string `json:"url,omitempty"`
-	Text    string `json:"text,omitempty"` // "mine": one channel per line
-	Label   string `json:"label,omitempty"`
-	partner bool
+	Kind string `json:"kind"`
+	On   bool   `json:"on"`
+	Text string `json:"text,omitempty"`
 }
 
-// Card is one deck card: a game login with its own browser profile.
+// Card is one account of a game: its own browser profile (folder
+// webview/card<ID>), so each keeps its own login.
 type Card struct {
 	ID    int    `json:"id"`
 	Name  string `json:"name"`
-	URL   string `json:"url"`
-	Color string `json:"color,omitempty"`
 	Muted bool   `json:"muted,omitempty"`
+	Float bool   `json:"float,omitempty"` // in a window of its own
+	URL   string `json:"url,omitempty"`   // first versions only
 }
+
+// Game is a package: the game's site, its accounts and the streamers
+// watched while it is on. The partner game (Idle Tamer) brings its own
+// channel list, kept up to date by our server.
+type Game struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	URL      string `json:"url"`
+	Partner  bool   `json:"partner,omitempty"`
+	On       bool   `json:"on"`
+	Channels string `json:"channels,omitempty"` // added by the player, one per line
+	Slots    []Card `json:"slots"`
+}
+
+const (
+	PartnerID = "idletamer"
+	GameURL   = "https://play.idletamer.com"
+	MaxGames  = 8
+	MaxSlots  = 4  // accounts in one game
+	MaxCards  = 16 // accounts in all games
+)
 
 type Config struct {
 	Lang         string    `json:"lang"`
 	LivesPerAcct int       `json:"livesPerAccount"`
-	Sources      []Source  `json:"sources"`
+	Games        []Game    `json:"games"`
 	Accounts     []Account `json:"accounts"`
-	Deck         []Card    `json:"deck"`
 	Autostart    bool      `json:"autostart"`
 	DataMBTotal  float64   `json:"dataMbTotal"`
 	DataDay      string    `json:"dataDay"`
 	DataMBToday  float64   `json:"dataMbToday"`
+	Sources      []Source  `json:"sources,omitempty"` // first versions only
+	Deck         []Card    `json:"deck,omitempty"`    // first versions only
 }
 
-const GameURL = "https://play.idletamer.com"
-
 func Default() Config {
-	deck := make([]Card, 4)
-	for i := range deck {
-		deck[i] = Card{ID: i + 1, URL: GameURL}
+	return Config{LivesPerAcct: 1}
+}
+
+// Card finds an account of any game.
+func (c Config) Card(id int) (Game, Card, bool) {
+	for _, g := range c.Games {
+		for _, s := range g.Slots {
+			if s.ID == id {
+				return g, s, true
+			}
+		}
 	}
-	return Config{
-		Lang:         "",
-		LivesPerAcct: 1,
-		Sources: []Source{
-			{Kind: "partners", On: true, URL: PartnerListURL},
-			{Kind: "mine", On: true},
-			{Kind: "url", On: false},
-		},
-		Deck: deck,
+	return Game{}, Card{}, false
+}
+
+// Game finds a game by its id.
+func (c Config) Game(id string) (Game, bool) {
+	for _, g := range c.Games {
+		if g.ID == id {
+			return g, true
+		}
 	}
+	return Game{}, false
+}
+
+// FreeCardID is the lowest account number not in use (0 when all are).
+func (c Config) FreeCardID() int {
+	used := map[int]bool{}
+	for _, g := range c.Games {
+		for _, s := range g.Slots {
+			used[s.ID] = true
+		}
+	}
+	for id := 1; id <= MaxCards; id++ {
+		if !used[id] {
+			return id
+		}
+	}
+	return 0
 }
 
 // Store guards the config and the secrets on disk.
@@ -89,7 +135,7 @@ func Dir() string {
 }
 
 func Open() (*Store, error) {
-	s := &Store{dir: Dir(), cfg: Default(), secrets: map[string]string{}}
+	s := &Store{dir: Dir(), cfg: normalize(Default()), secrets: map[string]string{}}
 	if err := os.MkdirAll(s.dir, 0o700); err != nil {
 		return nil, err
 	}
@@ -111,29 +157,82 @@ func normalize(c Config) Config {
 	if c.LivesPerAcct < 1 || c.LivesPerAcct > 2 {
 		c.LivesPerAcct = 1
 	}
-	has := map[string]bool{}
-	for _, src := range c.Sources {
-		has[src.Kind] = true
+	if len(c.Games) == 0 {
+		c.Games = migrate(c)
 	}
-	for _, d := range Default().Sources {
-		if !has[d.Kind] {
-			c.Sources = append(c.Sources, d)
+	c.Deck, c.Sources = nil, nil
+	// The partner game is always there, first, with its own name and site.
+	var partner *Game
+	var games []Game
+	for _, g := range c.Games {
+		if g.ID == PartnerID {
+			if partner == nil {
+				g := g
+				partner = &g
+			}
+			continue
 		}
-	}
-	for i := range c.Sources {
-		if c.Sources[i].Kind == "partners" {
-			c.Sources[i].URL = PartnerListURL
+		if g.ID == "" || len(games) >= MaxGames-1 {
+			continue
 		}
+		g.Partner = false
+		games = append(games, g)
 	}
-	for len(c.Deck) < 4 {
-		c.Deck = append(c.Deck, Card{ID: len(c.Deck) + 1, URL: GameURL})
+	if partner == nil {
+		partner = &Game{ID: PartnerID, On: true, Slots: []Card{{ID: 1}}}
 	}
-	for i := range c.Deck {
-		if c.Deck[i].URL == "" {
-			c.Deck[i].URL = GameURL
+	partner.Name, partner.URL, partner.Partner = "Idle Tamer", GameURL, true
+	c.Games = append([]Game{*partner}, games...)
+	// Each account number belongs to one account only.
+	used := map[int]bool{}
+	for i := range c.Games {
+		g := &c.Games[i]
+		if len(g.Channels) > 20000 {
+			g.Channels = g.Channels[:20000]
 		}
+		var slots []Card
+		for _, s := range g.Slots {
+			if s.ID < 1 || s.ID > MaxCards || used[s.ID] || len(slots) >= MaxSlots {
+				continue
+			}
+			used[s.ID] = true
+			s.URL = ""
+			slots = append(slots, s)
+		}
+		g.Slots = slots
 	}
 	return c
+}
+
+// migrate turns the first versions' deck and channel lists into games.
+func migrate(c Config) []Game {
+	it := Game{ID: PartnerID, On: true}
+	for _, s := range c.Sources {
+		if s.Kind == "mine" && s.On {
+			it.Channels = s.Text
+		}
+	}
+	var others []Game
+	for _, d := range c.Deck {
+		if d.URL == "" || d.URL == GameURL {
+			it.Slots = append(it.Slots, Card{ID: d.ID, Name: d.Name, Muted: d.Muted, Float: d.Float})
+			continue
+		}
+		others = append(others, Game{ID: "g" + strconv.Itoa(d.ID), Name: hostName(d.URL), URL: d.URL,
+			Slots: []Card{{ID: d.ID, Name: d.Name, Muted: d.Muted, Float: d.Float}}})
+	}
+	if len(c.Deck) == 0 {
+		it.Slots = []Card{{ID: 1}}
+	}
+	return append([]Game{it}, others...)
+}
+
+func hostName(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return raw
+	}
+	return strings.TrimPrefix(u.Host, "www.")
 }
 
 func (s *Store) Path(name string) string { return filepath.Join(s.dir, name) }
@@ -143,9 +242,12 @@ func (s *Store) Config() Config {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	c := s.cfg
-	c.Sources = append([]Source(nil), s.cfg.Sources...)
 	c.Accounts = append([]Account(nil), s.cfg.Accounts...)
-	c.Deck = append([]Card(nil), s.cfg.Deck...)
+	c.Games = make([]Game, len(s.cfg.Games))
+	for i, g := range s.cfg.Games {
+		g.Slots = append([]Card(nil), g.Slots...)
+		c.Games[i] = g
+	}
 	return c
 }
 

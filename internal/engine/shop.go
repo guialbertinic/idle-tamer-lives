@@ -83,7 +83,13 @@ func (e *Engine) Shop(ctx context.Context, fresh bool) []ShopAccount {
 	}
 	cfg := e.st.Config()
 	e.mu.Lock()
-	cands := e.candidatesLocked(cfg)
+	// The bonuses are sold in the partner game's channels (always the first game).
+	var cands []candidate
+	for _, c := range e.candidatesLocked(cfg, false) {
+		if c.game == 0 {
+			cands = append(cands, c)
+		}
+	}
 	var accts []*acct
 	for _, id := range e.order {
 		if x := e.accts[id]; x != nil && x.status == "ok" {

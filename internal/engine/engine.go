@@ -267,65 +267,71 @@ func (e *Engine) stopAll() {
 	}
 }
 
-func sourceID(s store.Source) string { return s.Kind + "|" + s.URL }
-
-// refreshLists reads the URL sources (our partners and other games).
+// refreshLists reads the partner game's channel list from our server.
 func (e *Engine) refreshLists(ctx context.Context) {
-	for _, s := range e.st.Config().Sources {
-		if !s.On || s.Kind == "mine" || s.URL == "" {
+	for _, g := range e.st.Config().Games {
+		if !g.Partner {
 			continue
 		}
 		c, cancel := context.WithTimeout(ctx, 20*time.Second)
-		list, err := sources.Fetch(c, s.URL)
+		list, err := sources.Fetch(c, store.PartnerListURL)
 		cancel()
-		id := sourceID(s)
 		e.mu.Lock()
 		if err != nil {
-			e.listErr[id] = err.Error() // keep the last good list
+			e.listErr[g.ID] = err.Error() // keep the last good list
 		} else {
-			e.lists[id] = list
-			delete(e.listErr, id)
+			e.lists[g.ID] = list
+			delete(e.listErr, g.ID)
 		}
 		e.mu.Unlock()
 	}
 	e.Wake()
 }
 
-// candidate is a channel in the order the player chose, with its live state.
+// candidate is a channel of a game, in the game's order, with its live state.
 type candidate struct {
 	sources.Channel
-	live   bool
-	known  bool
-	source int
+	live     bool
+	known    bool
+	game     int  // index in the config's games
+	official bool // from the partner game's own list
 }
 
-func (e *Engine) candidatesLocked(cfg store.Config) []candidate {
+// candidatesLocked lists each game's channels: the official list of the
+// partner game, then the ones the player added. With onlyOn it lists only
+// the games that are on, and a channel in two games counts for the first;
+// otherwise each game lists all its channels.
+func (e *Engine) candidatesLocked(cfg store.Config, onlyOn bool) []candidate {
 	var out []candidate
 	seen := map[string]int{}
-	for i, s := range cfg.Sources {
-		if !s.On {
+	for gi, g := range cfg.Games {
+		if onlyOn && !g.On {
 			continue
 		}
 		var list []sources.Channel
-		if s.Kind == "mine" {
-			list = sources.ParseMine(s.Text)
-		} else {
-			list = e.lists[sourceID(s)]
+		if g.Partner {
+			list = append(list, e.lists[g.ID]...)
 		}
-		for _, ch := range list {
-			c := candidate{Channel: ch, source: i}
+		official := len(list)
+		list = append(list, sources.ParseMine(g.Channels)...)
+		for i, ch := range list {
+			c := candidate{Channel: ch, game: gi, official: i < official}
 			if ch.Live != nil {
 				c.live, c.known = *ch.Live, true
 			} else if lc, ok := e.checked[ch.Key()]; ok {
 				c.live, c.known = lc.live, true
 			}
-			if j, ok := seen[ch.Key()]; ok {
+			key := ch.Key()
+			if !onlyOn {
+				key = g.ID + "|" + key
+			}
+			if j, ok := seen[key]; ok {
 				if !out[j].known && c.known {
 					out[j].live, out[j].known = c.live, true
 				}
 				continue
 			}
-			seen[ch.Key()] = len(out)
+			seen[key] = len(out)
 			out = append(out, c)
 		}
 	}
@@ -337,7 +343,7 @@ func (e *Engine) schedule() {
 	cfg := e.st.Config()
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	cands := e.candidatesLocked(cfg)
+	cands := e.candidatesLocked(cfg, true)
 	now := time.Now()
 	for _, c := range cands {
 		if !c.known {
@@ -357,16 +363,11 @@ func (e *Engine) schedule() {
 			e.stopAcctLocked(x)
 			continue
 		}
+		picks := pickLives(cands, x.Platform, cfg.LivesPerAcct, func(login string) bool {
+			return now.Before(e.offUntil[x.ID+"|"+login])
+		})
 		want := map[string]bool{}
-		var picks []candidate
-		for _, c := range cands {
-			if len(picks) >= cfg.LivesPerAcct {
-				break
-			}
-			if c.Platform != x.Platform || !c.live || now.Before(e.offUntil[x.ID+"|"+c.Login]) {
-				continue
-			}
-			picks = append(picks, c)
+		for _, c := range picks {
 			want[c.Login] = true
 		}
 		for login, w := range x.watches {
@@ -382,6 +383,37 @@ func (e *Engine) schedule() {
 		}
 	}
 	go e.changed()
+}
+
+// pickLives chooses an account's live channels. The games that are on take
+// turns, one live channel each per round: two games share an account's
+// lives, and a game with nobody live leaves them all to the others.
+func pickLives(cands []candidate, platform string, n int, resting func(login string) bool) []candidate {
+	byGame := map[int][]candidate{}
+	var games []int
+	for _, c := range cands {
+		if c.Platform != platform || !c.live || resting(c.Login) {
+			continue
+		}
+		if _, ok := byGame[c.game]; !ok {
+			games = append(games, c.game)
+		}
+		byGame[c.game] = append(byGame[c.game], c)
+	}
+	var picks []candidate
+	for round := 0; len(picks) < n; round++ {
+		added := false
+		for _, g := range games {
+			if len(picks) < n && round < len(byGame[g]) {
+				picks = append(picks, byGame[g][round])
+				added = true
+			}
+		}
+		if !added {
+			break
+		}
+	}
+	return picks
 }
 
 func (e *Engine) startWatchLocked(x *acct, channel string) {
@@ -423,7 +455,7 @@ func (e *Engine) checkLive(ctx context.Context) {
 	cfg := e.st.Config()
 	e.mu.Lock()
 	var todo []sources.Channel
-	for _, c := range e.candidatesLocked(cfg) {
+	for _, c := range e.candidatesLocked(cfg, true) {
 		if c.Live == nil && len(todo) < 40 {
 			todo = append(todo, c.Channel)
 		}

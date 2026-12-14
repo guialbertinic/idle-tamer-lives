@@ -82,6 +82,7 @@ func runMain() {
 		os.Exit(1)
 	}
 	e := engine.New(st)
+	engine.ProfileDir = func(id int) string { return webviewDir("card" + strconv.Itoa(id)) }
 	srv := &api.Server{E: e, Key: api.NewKey()}
 	if err := srv.Start(); err != nil {
 		os.Exit(1)
