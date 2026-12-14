@@ -138,13 +138,14 @@ func (e *Engine) OpenCard(id int, float bool) {
 	if !float {
 		args = append(args, "--embed")
 	}
-	c, err := spawn(title, e.changed, args...)
+	c, err := spawn(title, func() { e.livesLeave(g.ID, false); e.changed() }, args...)
 	if err != nil {
 		return
 	}
 	e.mu.Lock()
 	e.cards[id] = c
 	e.mu.Unlock()
+	e.livesFollow(g.ID)
 }
 
 func (e *Engine) CloseCard(id int) {

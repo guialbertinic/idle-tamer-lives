@@ -1,6 +1,7 @@
 // Games as packages: the list under "My games", the header of a game's
 // pages (Accounts, Streamers, Bonus) with Start and Stop, and the windows
-// to add, edit and remove a game.
+// to add, edit and remove a game. Several games can run, but the lives play
+// one game's streamers; with one game only, nothing about it is shown.
 (function () {
   "use strict";
   var I = window.ITL, t = I.t, esc = I.esc;
@@ -19,10 +20,15 @@
 
   function games(S) { return (S && S.games) || []; }
   function line(g) {
-    return g.on
-      ? t("gm.lineOn", { w: g.watching, o: g.open, s: g.slots.length })
-      : t("gm.lineOff", { n: g.count, s: g.slots.length });
+    return g.running ? t("gm.lineOn", { o: g.open, s: g.slots.length }) : t("gm.lineOff", { s: g.slots.length });
   }
+  // multi: the player has more than one game, so the lives' game is shown.
+  I.multiGame = function (S) { return games(S).length > 1; };
+  I.liveGame = function (S) { return games(S).filter(function (g) { return g.id === S.liveGame; })[0]; };
+  // playHere is the button that moves the lives to a game.
+  I.playHere = function (g) {
+    return '<button class="btn small" data-game-live="' + esc(g.id) + '">' + I.icon("play") + esc(t("live.playHere")) + "</button>";
+  };
   function host(u) {
     try { return new URL(u).host.replace(/^www\./, ""); } catch (e) { return u || ""; }
   }
@@ -40,13 +46,15 @@
   // gameMenu lists the games in the side menu, with the open accounts of
   // the game on screen under it.
   I.gameMenu = function (S) {
-    var inGame = I.isGameView(I.view), cur = I.curGame(S);
+    var inGame = I.isGameView(I.view), cur = I.curGame(S), multi = I.multiGame(S);
     return games(S).map(function (g) {
       var on = inGame && cur && g.id === cur.id;
+      var live = multi && g.id === S.liveGame;
       var html = '<button class="game-item' + (on ? " on" : "") + '" data-game-go="' + esc(g.id) + '">' + I.gameMono(g) +
         '<span class="grow gi-text"><span class="gi-name ellip">' + esc(g.name) + '</span><span class="gi-sub ellip">' +
-        esc(g.on ? t("gm.on") + (g.watching ? " · " + t("gm.lives", { n: g.watching }) : "") : t("gm.off")) + "</span></span>" +
-        '<span class="dot' + (g.on ? " live" : "") + '"></span></button>';
+        esc(g.running ? t("gm.on") : t("gm.off")) + "</span></span>" +
+        (live ? '<span class="live-tag">' + esc(t("live.tag")) + "</span>" : "") +
+        '<span class="dot' + (g.running ? " live" : "") + '"></span></button>';
       if (on) {
         var subs = (S.deck || []).filter(function (c) { return c.game === g.id && c.open; }).map(function (c) {
           return '<button class="sub-item" data-slot-go="' + c.id + '"><span class="grow ellip">' + esc(I.slotName(S, c)) +
@@ -68,19 +76,23 @@
     var switcher = games(S).map(function (x) {
       return '<button class="fchip' + (x.id === g.id ? " on" : "") + '" data-game-go="' + esc(x.id) + '">' + esc(x.name) + "</button>";
     }).join("") + '<button class="fchip" data-game-add="1">' + I.icon("plus") + esc(t("gm.add")) + "</button>";
+    var multi = I.multiGame(S), here = g.id === S.liveGame, lg = I.liveGame(S);
     var html = '<div class="gh-switch fchips">' + switcher + "</div>" +
       '<div class="gh-row"><div class="gh-id">' + I.gameMono(g, "big") + '<div class="grow"><div class="gh-name">' + esc(g.name) +
-      (g.partner ? '<span class="tag">' + esc(t("gm.partner")) + "</span>" : "") + "</div>" +
-      '<div class="gh-line"><span class="dot' + (g.on ? " live" : "") + '"></span>' + esc(line(g)) + "</div></div></div>" +
+      (g.partner ? '<span class="tag">' + esc(t("gm.partner")) + "</span>" : "") +
+      (multi && here ? '<span class="tag live">' + esc(t("live.here")) + "</span>" : "") + "</div>" +
+      '<div class="gh-line"><span class="dot' + (g.running ? " live" : "") + '"></span>' + esc(line(g)) + "</div></div></div>" +
       '<div class="gh-tabs">' + tabs.map(function (x) {
         return '<button class="gh-tab' + (I.view === x[0] ? " on" : "") + '" data-gview="' + x[0] + '">' + esc(t(x[1])) +
           (x[2] != null ? '<span class="n">' + x[2] + "</span>" : "") + "</button>";
       }).join("") + "</div>" +
       '<div class="gh-acts">' + (g.partner ? "" : '<button class="btn small" data-game-edit="' + esc(g.id) + '">' + I.icon("edit") + esc(t("gm.edit")) + "</button>") +
-      (g.on
+      (g.running
         ? '<button class="btn" data-game-stop="' + esc(g.id) + '">' + I.icon("x") + esc(t("gm.stop")) + "</button>"
         : '<button class="btn primary" data-game-start="' + esc(g.id) + '">' + I.icon("play") + esc(t("gm.start")) + "</button>") +
-      "</div></div>";
+      "</div></div>" +
+      (multi && !here && lg ? '<div class="live-note">' + I.icon("info") + '<span class="grow">' + esc(t("live.elsewhere", { game: lg.name })) +
+        "</span>" + I.playHere(g) + "</div>" : "");
     I.setHTML(el, html);
   };
 
@@ -140,6 +152,11 @@
     if ((id = a("data-gview"))) { I.go(id); return true; }
     if ((id = a("data-game-start"))) {
       I.busy(b, I.api("POST", "/api/game/start", { id: id })).then(function () { I.refresh(); if (I.gameStarted) I.gameStarted(); });
+      return true;
+    }
+    if ((id = a("data-game-live"))) {
+      I.liveExpect = id; // the player's own choice: no "the lives moved" notice
+      I.busy(b, I.api("POST", "/api/game/live", { id: id })).then(I.refresh);
       return true;
     }
     if ((id = a("data-game-stop"))) {

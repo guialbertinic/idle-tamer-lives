@@ -111,7 +111,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			reply(w, map[string]string{"id": id}, err)
 		}
 	case "POST /api/game/edit", "POST /api/game/remove", "POST /api/game/start", "POST /api/game/stop",
-		"POST /api/game/channels", "POST /api/game/slot":
+		"POST /api/game/live", "POST /api/game/channels", "POST /api/game/slot":
 		var b struct {
 			ID       string
 			Name     string
@@ -129,6 +129,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				err = s.E.StartGame(b.ID)
 			case "/api/game/stop":
 				err = s.E.StopGame(b.ID)
+			case "/api/game/live":
+				err = s.E.SetLiveGame(b.ID)
 			case "/api/game/channels":
 				err = s.E.SetChannels(b.ID, b.Channels)
 			case "/api/game/slot":

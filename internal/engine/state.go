@@ -61,7 +61,7 @@ type GameView struct {
 	Name     string `json:"name"`
 	URL      string `json:"url"`
 	Partner  bool   `json:"partner"`
-	On       bool   `json:"on"`
+	Running  bool   `json:"running"` // some of its accounts are open
 	Channels string `json:"channels"`
 	Count    int    `json:"count"`    // streamers
 	Live     int    `json:"live"`     // streamers live now
@@ -79,6 +79,7 @@ type State struct {
 	Accounts     []AccountView `json:"accounts"`
 	Channels     []ChannelView `json:"channels"`
 	Games        []GameView    `json:"games"`
+	LiveGame     string        `json:"liveGame"` // the game whose streamers the lives play
 	Deck         []CardView    `json:"deck"`
 	Lang         string        `json:"lang"`
 	LivesPerAcct int           `json:"livesPerAccount"`
@@ -168,7 +169,7 @@ func (e *Engine) Snapshot() State {
 	}
 	games := make([]GameView, len(cfg.Games))
 	for i, g := range cfg.Games {
-		games[i] = GameView{ID: g.ID, Name: g.Name, URL: g.URL, Partner: g.Partner, On: g.On, Channels: g.Channels,
+		games[i] = GameView{ID: g.ID, Name: g.Name, URL: g.URL, Partner: g.Partner, Channels: g.Channels,
 			Slots: []int{}, Error: e.listErr[g.ID] != ""}
 	}
 	s.Channels = []ChannelView{}
@@ -210,12 +211,14 @@ func (e *Engine) Snapshot() State {
 			s.Deck = append(s.Deck, CardView{Card: c, Game: g.ID, Open: open, Title: cardTitle(c.ID, g.Name), MB: mb})
 			games[i].Slots = append(games[i].Slots, c.ID)
 			if open {
+				games[i].Running = true
 				games[i].Open++
 				games[i].MB += mb
 			}
 		}
 	}
 	s.Games = games
+	s.LiveGame = cfg.LiveGame
 	s.Update = e.updateViewLocked()
 	s.Stats = e.stats.view()
 	s.Usage = e.use.view

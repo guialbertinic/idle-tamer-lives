@@ -52,8 +52,15 @@
     if (I.gameLayout) I.gameLayout(v === "games");
   };
 
+  var lastLive = "";
   function header(S) {
-    setStatus(S.status, t("status." + S.status));
+    // With several games, the status says whose streamers the lives play.
+    var lg = I.multiGame(S) && I.liveGame(S);
+    setStatus(S.status, lg ? t("live.status", { game: lg.name }) + (S.status === "ok" ? "" : " · " + t("status." + S.status))
+      : t("status." + S.status));
+    if (lastLive && S.liveGame !== lastLive && lg && I.liveExpect !== S.liveGame) I.toast(t("live.moved", { game: lg.name }), true);
+    if (S.liveGame !== lastLive) I.liveExpect = "";
+    lastLive = S.liveGame;
     var s = S.stats || {};
     I.setHTML(I.$("sideData"), '<div class="side-pts"><span>' + esc(t("home.pointsToday")) + "</span><b>+" +
       esc(I.num((s.twitch || 0) + (s.kick || 0))) + "</b></div>");

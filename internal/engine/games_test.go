@@ -17,15 +17,10 @@ func TestPickLives(t *testing.T) {
 		}
 		return
 	}
-	// Two games on: one live each.
-	cands := []candidate{c(0, "a1", true), c(0, "a2", true), c(1, "b1", true)}
-	if got := names(pickLives(cands, "twitch", 2, never)); got != "a1 b1 " {
-		t.Errorf("shared: %q", got)
-	}
-	// The second game has nobody live: the first takes both.
-	cands = []candidate{c(0, "a1", true), c(0, "a2", true), c(1, "b1", false)}
-	if got := names(pickLives(cands, "twitch", 2, never)); got != "a1 a2 " {
-		t.Errorf("alone: %q", got)
+	// The first live ones, in the list's order.
+	cands := []candidate{c(0, "a1", false), c(0, "a2", true), c(0, "a3", true), c(0, "a4", true)}
+	if got := names(pickLives(cands, "twitch", 2, never)); got != "a2 a3 " {
+		t.Errorf("first live: %q", got)
 	}
 	// A resting channel is skipped; other platforms are not picked.
 	cands = []candidate{c(0, "a1", true), c(0, "a2", true), {Channel: sources.Channel{Platform: "kick", Login: "k"}, live: true, known: true}}

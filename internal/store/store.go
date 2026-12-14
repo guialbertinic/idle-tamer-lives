@@ -42,15 +42,14 @@ type Card struct {
 	URL   string `json:"url,omitempty"`   // first versions only
 }
 
-// Game is a package: the game's site, its accounts and the streamers
-// watched while it is on. The partner game (Idle Tamer) brings its own
-// channel list, kept up to date by our server.
+// Game is a package: the game's site, its accounts and its streamers. The
+// partner game (Idle Tamer) brings its own channel list, kept up to date by
+// our server.
 type Game struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
 	URL      string `json:"url"`
 	Partner  bool   `json:"partner,omitempty"`
-	On       bool   `json:"on"`
 	Channels string `json:"channels,omitempty"` // added by the player, one per line
 	Slots    []Card `json:"slots"`
 }
@@ -67,6 +66,7 @@ type Config struct {
 	Lang         string    `json:"lang"`
 	LivesPerAcct int       `json:"livesPerAccount"`
 	Games        []Game    `json:"games"`
+	LiveGame     string    `json:"liveGame"` // the game whose streamers the lives play
 	Accounts     []Account `json:"accounts"`
 	Autostart    bool      `json:"autostart"`
 	DataMBTotal  float64   `json:"dataMbTotal"`
@@ -179,10 +179,13 @@ func normalize(c Config) Config {
 		games = append(games, g)
 	}
 	if partner == nil {
-		partner = &Game{ID: PartnerID, On: true, Slots: []Card{{ID: 1}}}
+		partner = &Game{ID: PartnerID, Slots: []Card{{ID: 1}}}
 	}
 	partner.Name, partner.URL, partner.Partner = "Idle Tamer", GameURL, true
 	c.Games = append([]Game{*partner}, games...)
+	if _, ok := c.Game(c.LiveGame); !ok {
+		c.LiveGame = PartnerID
+	}
 	// Each account number belongs to one account only.
 	used := map[int]bool{}
 	for i := range c.Games {
@@ -206,7 +209,7 @@ func normalize(c Config) Config {
 
 // migrate turns the first versions' deck and channel lists into games.
 func migrate(c Config) []Game {
-	it := Game{ID: PartnerID, On: true}
+	it := Game{ID: PartnerID}
 	for _, s := range c.Sources {
 		if s.Kind == "mine" && s.On {
 			it.Channels = s.Text

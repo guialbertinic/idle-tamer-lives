@@ -298,14 +298,13 @@ type candidate struct {
 }
 
 // candidatesLocked lists each game's channels: the official list of the
-// partner game, then the ones the player added. With onlyOn it lists only
-// the games that are on, and a channel in two games counts for the first;
-// otherwise each game lists all its channels.
-func (e *Engine) candidatesLocked(cfg store.Config, onlyOn bool) []candidate {
+// partner game, then the ones the player added. With liveOnly it lists only
+// the game the lives play; otherwise each game lists all its channels.
+func (e *Engine) candidatesLocked(cfg store.Config, liveOnly bool) []candidate {
 	var out []candidate
 	seen := map[string]int{}
 	for gi, g := range cfg.Games {
-		if onlyOn && !g.On {
+		if liveOnly && g.ID != cfg.LiveGame {
 			continue
 		}
 		var list []sources.Channel
@@ -322,7 +321,7 @@ func (e *Engine) candidatesLocked(cfg store.Config, onlyOn bool) []candidate {
 				c.live, c.known = lc.live, true
 			}
 			key := ch.Key()
-			if !onlyOn {
+			if !liveOnly {
 				key = g.ID + "|" + key
 			}
 			if j, ok := seen[key]; ok {
@@ -385,32 +384,13 @@ func (e *Engine) schedule() {
 	go e.changed()
 }
 
-// pickLives chooses an account's live channels. The games that are on take
-// turns, one live channel each per round: two games share an account's
-// lives, and a game with nobody live leaves them all to the others.
+// pickLives chooses an account's live channels: the first n live ones of
+// its platform, in the list's order, skipping those resting after a failure.
 func pickLives(cands []candidate, platform string, n int, resting func(login string) bool) []candidate {
-	byGame := map[int][]candidate{}
-	var games []int
-	for _, c := range cands {
-		if c.Platform != platform || !c.live || resting(c.Login) {
-			continue
-		}
-		if _, ok := byGame[c.game]; !ok {
-			games = append(games, c.game)
-		}
-		byGame[c.game] = append(byGame[c.game], c)
-	}
 	var picks []candidate
-	for round := 0; len(picks) < n; round++ {
-		added := false
-		for _, g := range games {
-			if len(picks) < n && round < len(byGame[g]) {
-				picks = append(picks, byGame[g][round])
-				added = true
-			}
-		}
-		if !added {
-			break
+	for _, c := range cands {
+		if len(picks) < n && c.Platform == platform && c.live && !resting(c.Login) {
+			picks = append(picks, c)
 		}
 	}
 	return picks

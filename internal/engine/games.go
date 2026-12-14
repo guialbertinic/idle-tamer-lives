@@ -11,7 +11,8 @@ import (
 )
 
 // The games: packages of a site, its accounts (each with its own browser
-// profile) and the streamers watched while the game is on.
+// profile) and its streamers. Several games can run at once, but the lives
+// play the streamers of one game only, the one in Config.LiveGame.
 
 var (
 	// The texts are codes: the window shows them in the player's language.
@@ -136,6 +137,7 @@ func (e *Engine) RemoveGame(id string) error {
 	if !ok {
 		return errNoGame
 	}
+	e.livesLeave(id, true)
 	err := e.st.Update(func(c *store.Config) {
 		for i := range c.Games {
 			if c.Games[i].ID == id {
@@ -151,30 +153,102 @@ func (e *Engine) RemoveGame(id string) error {
 	return err
 }
 
-// StartGame turns a game on: its streamers are watched and its accounts open.
+// StartGame opens all of a game's accounts.
 func (e *Engine) StartGame(id string) error {
-	if err := e.updateGame(id, func(g *store.Game) { g.On = true }); err != nil {
-		return err
+	g, ok := e.st.Config().Game(id)
+	if !ok {
+		return errNoGame
 	}
-	g, _ := e.st.Config().Game(id)
 	for _, s := range g.Slots {
 		e.OpenCard(s.ID, s.Float)
 	}
-	e.afterChannels(g.Partner)
+	e.changed()
 	return nil
 }
 
-// StopGame turns a game off: its accounts close and its streamers stop.
+// StopGame closes all of a game's accounts.
 func (e *Engine) StopGame(id string) error {
-	if err := e.updateGame(id, func(g *store.Game) { g.On = false }); err != nil {
-		return err
+	g, ok := e.st.Config().Game(id)
+	if !ok {
+		return errNoGame
 	}
-	g, _ := e.st.Config().Game(id)
+	e.livesLeave(id, true)
 	for _, s := range g.Slots {
 		e.CloseCard(s.ID)
 	}
-	e.Wake()
+	e.changed()
 	return nil
+}
+
+// SetLiveGame makes the lives play a game's streamers.
+func (e *Engine) SetLiveGame(id string) error {
+	if _, ok := e.st.Config().Game(id); !ok {
+		return errNoGame
+	}
+	return e.setLive(id)
+}
+
+func (e *Engine) setLive(id string) error {
+	if e.st.Config().LiveGame == id {
+		return nil
+	}
+	err := e.st.Update(func(c *store.Config) { c.LiveGame = id })
+	e.afterChannels(false)
+	e.changed()
+	return err
+}
+
+// livesFollow moves the lives to a game that started running, unless the
+// game that has them is running too (then the player chooses).
+func (e *Engine) livesFollow(id string) {
+	cfg := e.st.Config()
+	if cfg.LiveGame == id {
+		return
+	}
+	e.mu.Lock()
+	busy := e.runningLocked(cfg, cfg.LiveGame)
+	e.mu.Unlock()
+	if !busy {
+		_ = e.setLive(id)
+	}
+}
+
+// livesLeave moves the lives from a game that stopped (or is stopping) to
+// another game still running. With no other game running they stay, so the
+// lives go on with no game open.
+func (e *Engine) livesLeave(id string, stopping bool) {
+	cfg := e.st.Config()
+	if cfg.LiveGame != id {
+		return
+	}
+	e.mu.Lock()
+	next := ""
+	if stopping || !e.runningLocked(cfg, id) {
+		for _, g := range cfg.Games {
+			if g.ID != id && e.runningLocked(cfg, g.ID) {
+				next = g.ID
+				break
+			}
+		}
+	}
+	e.mu.Unlock()
+	if next != "" {
+		_ = e.setLive(next)
+	}
+}
+
+// runningLocked reports whether some of a game's accounts are open.
+func (e *Engine) runningLocked(cfg store.Config, id string) bool {
+	g, ok := cfg.Game(id)
+	if !ok {
+		return false
+	}
+	for _, s := range g.Slots {
+		if e.cards[s.ID].Alive() {
+			return true
+		}
+	}
+	return false
 }
 
 // SetChannels replaces the streamers the player added to a game.

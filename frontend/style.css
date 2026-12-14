@@ -598,6 +598,14 @@ body.v-games .game-head { padding: 14px 16px 0; background: var(--surface); }
 .gh-switch { display: none; }
 body.v-games .gh-row { padding-bottom: 12px; }
 .gtab.add { color: var(--faint); padding-left: 10px; }
+.gh-name .tag { white-space: nowrap; }
+.gh-name .tag.live { background: rgba(60, 207, 122, .14); color: var(--live); }
+.live-note { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 8px 10px 8px 14px; border-radius: 12px;
+  background: var(--surface-2); border: 1px solid var(--line-2); color: var(--muted); }
+.live-note > .ico { color: var(--accent); flex: none; }
+body.v-games .live-note { margin: 0 0 12px; }
+.live-tag { flex: none; font-size: 12px; font-weight: 600; padding: 1px 6px; border-radius: 6px; background: rgba(60, 207, 122, .14); color: var(--live); }
+.notice .btn { flex: none; align-self: center; }
 .gtab.add .ico { width: 18px; height: 18px; }
 .opt.official { color: var(--text); gap: 8px; }
 .opt.official .ico { color: var(--live); width: 18px; height: 18px; }

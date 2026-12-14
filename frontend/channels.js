@@ -39,7 +39,7 @@
     return '<div class="card opts">' + note +
       '<div class="opt grow add-ch"><input type="text" id="cAdd" maxlength="120" placeholder="' + esc(t("chs.addHint")) + '">' +
       '<button class="btn" id="cAddBtn">' + I.icon("plus") + esc(t("chs.add")) + "</button></div></div>" +
-      (g.on ? "" : '<div class="notice">' + I.icon("info") + "<div>" + esc(t("gm.offNote")) + "</div></div>");
+      "";
   }
 
   function side(S, g, list) {

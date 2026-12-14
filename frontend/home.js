@@ -9,7 +9,7 @@
     var c = { accts: (S.accounts || []).length, lives: 0, twitch: 0, kick: 0, games: 0 };
     (S.accounts || []).forEach(function (a) { c.lives += a.lives.length; c[a.platform] += a.lives.length; });
     (S.deck || []).forEach(function (d) { if (d.open) c.games++; });
-    c.on = (S.games || []).filter(function (g) { return g.on; }).length;
+    c.on = (S.games || []).filter(function (g) { return g.running; }).length;
     return c;
   }
 

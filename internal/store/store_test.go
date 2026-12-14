@@ -8,13 +8,13 @@ func TestMigrateAndNormalize(t *testing.T) {
 		Deck:    []Card{{ID: 1, URL: GameURL, Name: "Main"}, {ID: 2, URL: GameURL}, {ID: 3, URL: "https://www.other.io/play"}, {ID: 4, URL: GameURL}},
 	}
 	c := normalize(old)
-	if len(c.Games) != 2 || c.Games[0].ID != PartnerID || !c.Games[0].Partner || !c.Games[0].On {
+	if len(c.Games) != 2 || c.Games[0].ID != PartnerID || !c.Games[0].Partner || c.LiveGame != PartnerID {
 		t.Fatalf("games: %+v", c.Games)
 	}
 	if len(c.Games[0].Slots) != 3 || c.Games[0].Slots[0].Name != "Main" || c.Games[0].Channels != "twitch.tv/x" {
 		t.Errorf("idle tamer: %+v", c.Games[0])
 	}
-	if c.Games[1].Name != "other.io" || c.Games[1].Slots[0].ID != 3 || c.Games[1].On {
+	if c.Games[1].Name != "other.io" || c.Games[1].Slots[0].ID != 3 {
 		t.Errorf("other: %+v", c.Games[1])
 	}
 	if c.Deck != nil || c.Sources != nil {
