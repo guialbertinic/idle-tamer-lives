@@ -4,7 +4,8 @@
   "use strict";
   var I = window.ITL, t = I.t, esc = I.esc;
   var current = "home";
-  var ORDER = ["home", "accounts", "bonus", "games", "settings"];
+  var ORDER = ["home", "activity", "channels", "accounts", "bonus", "games", "settings"];
+  I.view = current;
 
   function guessLang() {
     var n = (navigator.language || "en").toLowerCase();
@@ -18,6 +19,7 @@
       if (!el.firstChild) el.outerHTML = I.icon(el.getAttribute("data-ico"));
     });
     I.$("gear").title = t("nav.settings");
+    I.$("acctBtn").title = t("nav.accounts");
     I.$("pageTitle").textContent = t("nav." + current);
   }
 
@@ -37,21 +39,40 @@
   I.go = function (v) {
     if (ORDER.indexOf(v) < 0) return;
     current = v;
-    document.querySelectorAll("#tabs button, .side-nav button").forEach(function (b) {
+    I.view = v;
+    document.querySelectorAll("#tabs button, .side-nav button, .top .icon-btn").forEach(function (b) {
       b.classList.toggle("on", b.getAttribute("data-view") === v);
     });
-    I.$("gear").classList.toggle("on", v === "settings");
     ORDER.forEach(function (id) { I.$(id).classList.toggle("on", id === v); });
     document.body.className = "v-" + v;
     I.$("pageTitle").textContent = t("nav." + v);
     I.$("main").scrollTop = 0;
-    if (I.S) I.views[v].render(I.S, true);
+    if (I.S) { I.views[v].render(I.S, true); header(I.S); }
+    if (I.gameLayout) I.gameLayout(v === "games");
   };
 
   function header(S) {
     setStatus(S.status, t("status." + S.status));
-    I.setHTML(I.$("sideData"), esc(t("home.today")) + ": " + esc(t("home.mb", { n: I.num(Math.round(S.mbToday)) })) +
-      "<br>" + esc(t("home.rate")) + ": " + esc(t("home.mbh", { n: I.num(Math.round(S.mbPerHour)) })));
+    var s = S.stats || {};
+    I.setHTML(I.$("sideData"), '<div class="side-pts"><span>' + esc(t("home.pointsToday")) + "</span><b>+" +
+      esc(I.num((s.twitch || 0) + (s.kick || 0))) + "</b></div>");
+    var n = I.unread(S);
+    document.querySelectorAll("[data-unread]").forEach(function (el) {
+      el.textContent = n > 99 ? "99+" : n ? String(n) : "";
+    });
+    I.setHTML(I.$("gameMenu"), I.gameMenu(S));
+    var u = S.usage || {}, parts = [];
+    if (u.ramMb) {
+      parts.push("CPU " + I.num(Math.round(u.cpu * 10) / 10) + "%");
+      parts.push("RAM " + I.gb(u.ramUsedMb) + " / " + I.gb(u.ramMb));
+      parts.push(t("foot.program", { n: I.num(u.programMb) }));
+    }
+    parts.push(t("foot.net", { n: I.num(Math.round(S.mbToday)) }));
+    var lives = 0;
+    (S.accounts || []).forEach(function (a) { lives += a.lives.length; });
+    parts.push(t("foot.lives", { n: lives }));
+    I.setHTML(I.$("footBar"), "<span>" + parts.map(esc).join("</span><span>") + '</span><span class="grow"></span><span>' +
+      esc(t("set.version", { v: S.version })) + "</span>");
     var u = S.update || {};
     var bar = I.$("updateBar");
     if (u.version) {
@@ -100,6 +121,7 @@
     if (a("data-view")) { I.go(a("data-view")); return; }
     if (a("data-go")) { I.go(a("data-go")); return; }
     if (a("data-upd-install")) { I.installUpdate(b); return; }
+    if (a("data-slot-go")) { I.views.games.click(b, a); return; }
     var v = I.views[current];
     if (v && v.click && v.click(b, a)) return;
     // buttons shared by several views (re-login from Home)
@@ -119,6 +141,7 @@
   I.lang = guessLang();
   document.body.className = "v-home";
   applyStatic();
+  if (ORDER.indexOf(location.hash.slice(1)) > 0) I.go(location.hash.slice(1));
   poll();
   setInterval(poll, 2000);
 })();

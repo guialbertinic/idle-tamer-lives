@@ -81,6 +81,9 @@ type Engine struct {
 	buying    bool
 	data      dataMeter
 	upd       updState
+	stats     stats
+	wasLive   map[string]bool
+	use       usage
 }
 
 func New(st *store.Store) *Engine {
@@ -94,8 +97,10 @@ func New(st *store.Store) *Engine {
 		checked:  map[string]liveCheck{},
 		offUntil: map[string]time.Time{},
 		cards:    map[int]*Child{},
+		wasLive:  map[string]bool{},
 	}
 	e.data.load(st.Config())
+	e.stats.load(st)
 	return e
 }
 
@@ -129,6 +134,8 @@ func (e *Engine) Run(ctx context.Context) {
 	go e.loopOr(ctx, checkEvery, e.recheck, e.checkLive)
 	go e.loop(ctx, pointsEvery, e.readPoints)
 	go e.loop(ctx, 30*time.Second, e.tickData)
+	go e.loop(ctx, 2*time.Minute, e.readAvatars)
+	go e.loop(ctx, 3*time.Second, e.readUsage)
 	go e.updateLoop(ctx)
 
 	t := time.NewTicker(30 * time.Second)
@@ -139,6 +146,7 @@ func (e *Engine) Run(ctx context.Context) {
 		case <-ctx.Done():
 			e.stopAll()
 			e.data.save(e.st)
+			e.stats.save(e.st)
 			return
 		case <-e.wake:
 		case <-t.C:
@@ -232,6 +240,9 @@ func (e *Engine) setStatus(x *acct, status, errText string) {
 		e.stopAcctLocked(x)
 	}
 	e.mu.Unlock()
+	if status == "login" && was != "login" {
+		e.stats.event(Event{Kind: "login", Platform: x.Platform, Account: x.Login})
+	}
 	if status == "ok" && was != "ok" {
 		select {
 		case e.recheck <- struct{}{}:
@@ -328,6 +339,15 @@ func (e *Engine) schedule() {
 	defer e.mu.Unlock()
 	cands := e.candidatesLocked(cfg)
 	now := time.Now()
+	for _, c := range cands {
+		if !c.known {
+			continue
+		}
+		if was, ok := e.wasLive[c.Key()]; ok && !was && c.live {
+			e.stats.event(Event{Kind: "live", Platform: c.Platform, Channel: c.Login})
+		}
+		e.wasLive[c.Key()] = c.live
+	}
 	for _, id := range e.order {
 		x := e.accts[id]
 		if x == nil {
@@ -472,12 +492,13 @@ func (e *Engine) readPoints(ctx context.Context) {
 	e.mu.Unlock()
 	for _, j := range jobs {
 		c, cancel := context.WithTimeout(ctx, 20*time.Second)
-		bal, ok := 0, false
+		bal, ok, chest := 0, false, false
 		if j.x.tw != nil {
 			if p, err := j.x.tw.Points(c, j.channel); err == nil {
 				bal, ok = p.Balance, true
 				if p.ClaimID != "" && j.x.tw.Claim(c, p.ChannelID, p.ClaimID) == nil {
 					bal += 50
+					chest = true
 				}
 			}
 		} else if p, err := j.x.kc.Points(c, j.channel); err == nil {
@@ -486,8 +507,15 @@ func (e *Engine) readPoints(ctx context.Context) {
 		cancel()
 		if ok {
 			e.mu.Lock()
+			old, had := j.x.points[j.channel]
 			j.x.points[j.channel] = bal
 			e.mu.Unlock()
+			if had && bal > old {
+				e.stats.gain(j.x.Platform, j.x.ID, j.channel, bal-old)
+			}
+			if chest {
+				e.stats.chest(j.x.Login, j.channel)
+			}
 		}
 	}
 }
@@ -557,11 +585,23 @@ func (d *dataMeter) save(st *store.Store) {
 
 func (e *Engine) tickData(ctx context.Context) {
 	e.data.tick()
+	e.mu.Lock()
+	n := 0
+	for _, x := range e.accts {
+		for _, w := range x.watches {
+			if w.stream.Healthy() {
+				n++
+			}
+		}
+	}
+	e.mu.Unlock()
+	e.stats.watched(float64(n) / 2) // this runs every 30 s
 	e.data.mu.Lock()
 	due := time.Since(e.data.lastSave) > 5*time.Minute
 	e.data.mu.Unlock()
 	if due {
 		e.data.save(e.st)
+		e.stats.save(e.st)
 	}
 }
 

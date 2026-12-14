@@ -178,6 +178,7 @@ type Channel struct {
 	ID          int64
 	LiveID      int64
 	PlaybackURL string
+	Avatar      string
 }
 
 func (c *Client) Channel(ctx context.Context, slug string) (*Channel, error) {
@@ -188,11 +189,17 @@ func (c *Client) Channel(ctx context.Context, slug string) (*Channel, error) {
 			ID     int64 `json:"id"`
 			IsLive *bool `json:"is_live"`
 		} `json:"livestream"`
+		User *struct {
+			Pic string `json:"profile_pic"`
+		} `json:"user"`
 	}
 	if err := c.getJSON(ctx, "/api/v2/channels/"+slug, slug, &d); err != nil {
 		return nil, err
 	}
 	ch := &Channel{ID: d.ID, PlaybackURL: d.PlaybackURL}
+	if d.User != nil && strings.HasPrefix(d.User.Pic, "https://") {
+		ch.Avatar = d.User.Pic
+	}
 	if d.Livestream != nil && (d.Livestream.IsLive == nil || *d.Livestream.IsLive) {
 		ch.LiveID = d.Livestream.ID
 	}

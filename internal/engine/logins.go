@@ -113,6 +113,7 @@ func (e *Engine) saveAccount(a store.Account, secret string) error {
 	}
 	e.addAcct(a)
 	e.invalidateShop()
+	e.stats.event(Event{Kind: "account", Platform: a.Platform, Account: a.Login})
 	return nil
 }
 

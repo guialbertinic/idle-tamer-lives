@@ -13,10 +13,11 @@ Assistindo às lives, as contas ganham pontos de canal. Com esses pontos você r
 ### O que ele faz
 
 - **Assiste de verdade.** Baixa o vídeo na menor qualidade (160p, com áudio) e manda os sinais de "assistindo" de cada site. Com a janela fechada, nada é desenhado: o vídeo chega e é descartado. Com a janela aberta, o botão **Ver** toca o mesmo vídeo já baixado, sem baixar de novo. O som começa desligado e vale só para a janela do programa.
-- **Várias contas** da Twitch e da Kick. Cada conta assiste 1 live (ou 2, em Ajustes). A mesma live pode estar aberta em contas diferentes.
+- **Várias contas** da Twitch e da Kick. Cada conta assiste 1 live (ou 2, em Canais). A mesma live pode estar aberta em contas diferentes.
 - **Listas de canais** na ordem que você escolher: os parceiros do Idle Tamer (ligada por padrão), canais colados à mão e a lista de outro jogo por endereço, no mesmo formato. As listas são lidas uma vez por minuto. Quando uma live acaba, a conta passa para o próximo canal no ar.
 - **Pontos e bônus.** Lê o saldo de cada canal e pega o baú de bônus da Twitch. Na aba **Bônus**, **Conferir** mostra quantos pontos serão gastos em quais canais; nada é gasto até você **Confirmar**.
-- **Jogos.** Até 4 espaços, cada um abrindo o jogo numa janela própria, com o login guardado (perfil de navegador separado). Por padrão abrem o Idle Tamer, mas cada espaço aceita qualquer site https, então dá para jogar outros jogos. Espaço fechado não gasta memória.
+- **Painel.** O Início mostra os pontos ganhos hoje na Twitch e na Kick, os baús, o tempo assistido e as lives tocando. **Canais** mostra cada canal com os pontos de cada conta, o ganho do dia e o histórico de 7 e 30 dias. **Atividade** lista o que aconteceu enquanto você não olhava (baús, lives que começaram, bônus comprados, contas que precisam entrar de novo). Tudo fica em `stats.json`, com limite (90 dias, 60 avisos).
+- **Jogos dentro da janela.** Até 4 contas, cada uma numa aba, com o login guardado (perfil de navegador separado). Cada jogo roda no seu próprio processo e aparece dentro da janela do programa; **Janela separada** tira ele para fora. Com a janela do programa fechada, os jogos continuam rodando escondidos. Por padrão abrem o Idle Tamer, mas cada conta aceita qualquer site https. Conta fechada não gasta memória.
 - **Atualização.** Uma vez por dia o programa procura uma versão nova nas releases deste repositório. Quando há, aparece o botão **Atualizar**: ele baixa o `.exe`, confere o SHA-256 publicado junto e reinicia na versão nova. Nada atualiza sozinho sem o clique.
 - **Ícone perto do relógio:** verde assistindo, amarelo quando alguma conta precisa entrar de novo, cinza parado. Pode iniciar com o Windows. Interface em português, inglês e espanhol.
 
@@ -68,10 +69,11 @@ While watching, the accounts earn channel points. With them you redeem the "Idle
 ### What it does
 
 - **Really watches.** It downloads the video at the lowest quality (160p, with audio) and sends each site's "watching" signals. With the window closed nothing is drawn: the video arrives and is discarded. With the window open, **Watch** plays the same downloaded video, without downloading it twice. Sound starts muted and only affects the program's window.
-- **Several Twitch and Kick accounts.** Each account watches 1 live (or 2, in Settings). The same live can be open on different accounts.
+- **Several Twitch and Kick accounts.** Each account watches 1 live (or 2, in Channels). The same live can be open on different accounts.
 - **Channel lists** in the order you choose: the Idle Tamer partners (on by default), channels pasted by hand, and another game's list by URL, in the same format. Lists are read once a minute. When a live ends, the account moves to the next live channel.
 - **Points and bonus.** It reads each channel's balance and claims Twitch's bonus chest. In the **Bonus** tab, **Check** shows how many points will be spent on which channels; nothing is spent until you **Confirm**.
-- **Games.** Up to 4 slots, each opening the game in its own window with the login kept (a separate browser profile). They open Idle Tamer by default, but each slot takes any https site, so you can play other games. A closed slot uses no memory.
+- **Dashboard.** Home shows the points earned today on Twitch and Kick, the chests, the time watched and the lives playing. **Channels** shows each channel with each account's points, today's gain and a 7 and 30 day history. **Activity** lists what happened while you were away (chests, lives that started, bonuses bought, accounts that need to sign in again). It is all kept in `stats.json`, with limits (90 days, 60 events).
+- **Games inside the window.** Up to 4 accounts, each in a tab, with the login kept (a separate browser profile). Each game runs in its own process and shows inside the program's window; **Separate window** takes it out. With the program's window closed, the games keep running hidden. They open Idle Tamer by default, but each account takes any https site. A closed account uses no memory.
 - **Updates.** Once a day the program looks for a new version in this repository's releases. When there is one, an **Update** button appears: it downloads the `.exe`, checks the SHA-256 published with it and restarts into the new version. Nothing updates without the click.
 - **Tray icon:** green when watching, amber when an account needs to sign in again, grey when idle. It can start with Windows. Interface in Portuguese, English and Spanish.
 

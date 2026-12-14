@@ -105,10 +105,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	case "POST /api/deck/open", "POST /api/deck/close":
-		var b struct{ ID int }
+		var b struct {
+			ID    int
+			Float bool
+		}
 		if read(w, r, &b) {
 			if strings.HasSuffix(r.URL.Path, "open") {
-				s.E.OpenCard(b.ID)
+				s.E.OpenCard(b.ID, b.Float)
 			} else {
 				s.E.CloseCard(b.ID)
 			}

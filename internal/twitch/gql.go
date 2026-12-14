@@ -53,7 +53,8 @@ func (c *Client) token() Secret {
 }
 
 type gqlReq struct {
-	OperationName string         `json:"operationName"`
+	Query         string         `json:"query,omitempty"`
+	OperationName string         `json:"operationName,omitempty"`
 	Variables     map[string]any `json:"variables"`
 	Extensions    map[string]any `json:"extensions"`
 }
@@ -114,6 +115,9 @@ func (c *Client) gqlOnce(ctx context.Context, op, hash string, vars map[string]a
 		Variables:     vars,
 		Extensions:    map[string]any{"persistedQuery": map[string]any{"version": 1, "sha256Hash": hash}},
 	})
+	if hash == "" { // a plain query (op is its text)
+		payload, _ = json.Marshal(gqlReq{Query: op, Variables: vars})
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, gqlURL, bytes.NewReader(payload))
 	if err != nil {
 		return 0, nil, err
@@ -228,6 +232,27 @@ func (c *Client) Redeem(ctx context.Context, channelID string, r Reward) error {
 		return errors.New(out.Redeem.Error.Code)
 	}
 	return nil
+}
+
+// Avatars returns the profile picture of each channel (up to 100 at once).
+func (c *Client) Avatars(ctx context.Context, logins []string) (map[string]string, error) {
+	var out struct {
+		Users []*struct {
+			Login string `json:"login"`
+			Image string `json:"profileImageURL"`
+		} `json:"users"`
+	}
+	q := "query Avatars($logins:[String!]){users(logins:$logins){login profileImageURL(width:70)}}"
+	if err := c.gql(ctx, q, "", map[string]any{"logins": logins}, &out); err != nil {
+		return nil, err
+	}
+	m := map[string]string{}
+	for _, u := range out.Users {
+		if u != nil && strings.HasPrefix(u.Image, "https://") {
+			m[strings.ToLower(u.Login)] = u.Image
+		}
+	}
+	return m, nil
 }
 
 // StreamInfo returns the channel id and the broadcast id ("" when offline).

@@ -198,3 +198,6 @@ func writeAtomic(path string, b []byte) error {
 	}
 	return os.Rename(tmp, path)
 }
+
+// WriteFile saves one of the program's own files (in its folder) safely.
+func (s *Store) WriteFile(name string, b []byte) error { return writeAtomic(s.Path(name), b) }

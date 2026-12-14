@@ -54,7 +54,14 @@
     edit: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>',
     refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
     download: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/>',
-    power: '<path d="M12 3v9"/><path d="M6.3 7.5a8 8 0 1 0 11.4 0"/>'
+    power: '<path d="M12 3v9"/><path d="M6.3 7.5a8 8 0 1 0 11.4 0"/>',
+    bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2z"/><path d="M10 21h4"/>',
+    tv: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M8 3l4 3 4-3"/>',
+    chest: '<rect x="3" y="9" width="18" height="11" rx="1.5"/><path d="M3 13h18"/><path d="M5 9V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v2"/><path d="M11 12h2v3h-2z"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    star: '<path d="M12 3.5l2.6 5.3 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z"/>',
+    pop: '<rect x="3" y="7" width="13" height="13" rx="2"/><path d="M14 3h7v7M21 3l-8 8"/>',
+    dock: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/><path d="M11 9l-3 3 3 3"/>'
   };
   I.icon = function (name) {
     return '<span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
@@ -64,6 +71,23 @@
     return '<span class="plat ' + p + (small ? " sm" : "") + '" title="' + (p === "twitch" ? "Twitch" : "Kick") + '">' +
       (p === "twitch" ? "T" : "K") + "</span>";
   };
+
+  // avatar is a channel's picture with its site in the corner, or its
+  // initial while there is no picture.
+  I.avatar = function (p, login, url, big) {
+    var inner = url
+      ? '<img src="' + I.esc(url) + '" alt="" loading="lazy" referrerpolicy="no-referrer">'
+      : '<span class="ini">' + I.esc((login || "?")[0].toUpperCase()) + "</span>";
+    return '<span class="av ' + p + (big ? " big" : "") + '">' + inner + '<span class="badge"></span></span>';
+  };
+
+  // dur writes minutes as "3 h 05 min" or "45 min".
+  I.dur = function (min) {
+    min = Math.max(0, Math.round(min || 0));
+    var h = Math.floor(min / 60), m = min % 60;
+    return h ? h + " h " + (m < 10 ? "0" : "") + m + " min" : m + " min";
+  };
+  I.gb = function (mb) { return I.num(Math.round(mb / 102.4) / 10) + " GB"; };
 
   // ---------- notices (on top of everything) ----------
   var toastTimer = 0;

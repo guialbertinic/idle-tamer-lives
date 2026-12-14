@@ -65,9 +65,6 @@
       "<h2>" + esc(t("set.channels")) + '</h2><p class="sub">' + esc(t("set.channelsNote")) + "</p>" +
       '<div class="card" id="sList"></div>' +
       '<div class="actions end" style="margin-top:0"><button class="btn primary" id="sSave">' + esc(t("set.save")) + "</button></div>" +
-      "<h2>" + esc(t("set.watch")) + '</h2><div class="card"><div class="set-row"><div class="grow"><div class="title">' + esc(t("set.lives")) +
-      '</div><div class="desc">' + esc(t("set.livesNote")) + '</div></div><div class="seg" id="sLives">' +
-      '<button data-lives="1">1</button><button data-lives="2">2</button></div></div></div>' +
       "<h2>" + esc(t("set.app")) + '</h2><div class="card">' +
       '<div class="set-row"><div class="grow"><div class="title">' + esc(t("set.autostart")) + '</div><div class="desc">' +
       esc(t("set.autostartNote")) + "</div></div>" + sw("sAuto", S.autostart) + "</div>" +
@@ -81,16 +78,9 @@
     sources();
   }
 
-  function lives() {
-    document.querySelectorAll("#sLives button").forEach(function (b) {
-      b.classList.toggle("on", Number(b.getAttribute("data-lives")) === I.S.livesPerAccount);
-    });
-  }
-
   function render(S, shown) {
     if (st.built !== I.lang || !st.draft) { if (!shown) return; build(); }
     infos();
-    lives();
     updates();
     var auto = I.$("sAuto");
     if (auto && document.activeElement !== auto) auto.checked = S.autostart;
@@ -112,7 +102,6 @@
       save({ sources: st.draft }, b).then(function () { I.toast(t("set.saved"), true); });
       return true;
     }
-    if (a("data-lives")) { save({ livesPerAccount: Number(a("data-lives")) }, null); return true; }
     if (a("data-upd-check")) { I.busy(b, I.api("POST", "/api/update/check", {})).then(I.refresh, I.refresh); return true; }
     if (a("data-upd-install")) { I.installUpdate(b); return true; }
     if (b.id === "sQuit") { I.busy(b, I.api("POST", "/api/quit", {})); return true; }

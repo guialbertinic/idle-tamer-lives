@@ -82,6 +82,9 @@ func (e *Engine) CheckUpdate(ctx context.Context) error {
 		e.upd.err = "check"
 	} else {
 		e.upd.err = ""
+		if rel != nil && (e.upd.rel == nil || e.upd.rel.Version != rel.Version) {
+			e.stats.event(Event{Kind: "update", Detail: rel.Version})
+		}
 		e.upd.rel = rel
 	}
 	e.mu.Unlock()

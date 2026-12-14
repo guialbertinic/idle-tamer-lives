@@ -14,6 +14,8 @@ type LiveView struct {
 	MB      float64 `json:"mb"`
 	Minutes int     `json:"minutes"`
 	Points  *int    `json:"points"`
+	Today   int     `json:"today"`
+	Avatar  string  `json:"avatar,omitempty"`
 	OK      bool    `json:"ok"`
 }
 
@@ -31,6 +33,17 @@ type ChannelView struct {
 	URL      string `json:"url"`
 	Live     *bool  `json:"live"`
 	Source   string `json:"source"`
+	Avatar   string `json:"avatar,omitempty"`
+	Today    int    `json:"today"`
+	// Accts is each account of the same site in this channel.
+	Accts []ChanAcct `json:"accts"`
+}
+
+type ChanAcct struct {
+	Login    string `json:"login"`
+	Points   *int   `json:"points"`
+	Today    int    `json:"today"`
+	Watching bool   `json:"watching"`
 }
 
 type SourceView struct {
@@ -41,7 +54,9 @@ type SourceView struct {
 
 type CardView struct {
 	store.Card
-	Open bool `json:"open"`
+	Open  bool   `json:"open"`
+	Title string `json:"title"`
+	MB    int    `json:"mb"`
 }
 
 type State struct {
@@ -62,6 +77,8 @@ type State struct {
 	TwitchError  bool          `json:"twitchError,omitempty"`
 	KickWaiting  bool          `json:"kickWaiting,omitempty"`
 	Update       UpdateView    `json:"update"`
+	Stats        StatsView     `json:"stats"`
+	Usage        UsageView     `json:"usage"`
 }
 
 var Version = "dev"
@@ -125,7 +142,8 @@ func (e *Engine) Snapshot() State {
 			lv := LiveView{
 				Channel: ch, Stream: w.id, Quality: w.stream.Quality(),
 				MB: float64(w.stream.Counter.Bytes()) / 1e6, Minutes: int(time.Since(w.since).Minutes()),
-				OK: w.stream.Healthy(),
+				OK: w.stream.Healthy(), Today: e.stats.todayIn(x.ID, ch),
+				Avatar: e.stats.avatar(x.Platform + ":" + ch),
 			}
 			if p, ok := x.points[ch]; ok {
 				lv.Points = &p
@@ -135,10 +153,22 @@ func (e *Engine) Snapshot() State {
 		s.Accounts = append(s.Accounts, av)
 	}
 	for _, c := range e.candidatesLocked(cfg) {
-		cv := ChannelView{Platform: c.Platform, Login: c.Login, URL: c.URL, Source: cfg.Sources[c.source].Kind}
+		cv := ChannelView{Platform: c.Platform, Login: c.Login, URL: c.URL, Source: cfg.Sources[c.source].Kind,
+			Avatar: e.stats.avatar(c.Key()), Today: e.stats.channelToday(c.Key()), Accts: []ChanAcct{}}
 		if c.known {
 			live := c.live
 			cv.Live = &live
+		}
+		for _, id := range e.order {
+			x := e.accts[id]
+			if x == nil || x.Platform != c.Platform {
+				continue
+			}
+			ca := ChanAcct{Login: x.Login, Today: e.stats.todayIn(x.ID, c.Login), Watching: x.watches[c.Login] != nil}
+			if p, ok := x.points[c.Login]; ok {
+				ca.Points = &p
+			}
+			cv.Accts = append(cv.Accts, ca)
 		}
 		s.Channels = append(s.Channels, cv)
 	}
@@ -153,8 +183,11 @@ func (e *Engine) Snapshot() State {
 		s.Sources = append(s.Sources, sv)
 	}
 	for _, c := range cfg.Deck {
-		s.Deck = append(s.Deck, CardView{Card: c, Open: e.cards[c.ID].Alive()})
+		s.Deck = append(s.Deck, CardView{Card: c, Open: e.cards[c.ID].Alive(),
+			Title: cardTitle(c.ID, c.Name, c.URL), MB: e.use.view.CardMB[c.ID]})
 	}
 	s.Update = e.updateViewLocked()
+	s.Stats = e.stats.view()
+	s.Usage = e.use.view
 	return s
 }

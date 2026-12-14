@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"idle-tamer-lives/internal/store"
 	"idle-tamer-lives/internal/winutil"
@@ -37,6 +38,9 @@ func childTitle(fallback string) string {
 
 func webviewDir(name string) string { return filepath.Join(store.Dir(), "webview", name) }
 
+// uiStart is the page the main window opens on.
+var uiStart = "/"
+
 // runUI is the main window. Its page talks to the background program
 // through this process, which adds the secret key to every request.
 func runUI() {
@@ -44,7 +48,16 @@ func runUI() {
 	if addr == "" || key == "" {
 		os.Exit(2)
 	}
-	mux := uiHandler(addr, key)
+	var win *application.WebviewWindow
+	emb := newEmbedder(func() uintptr {
+		if win == nil {
+			return 0
+		}
+		return uintptr(win.NativeWindow())
+	})
+	mux := http.NewServeMux()
+	mux.Handle("/ui/layout", emb)
+	mux.Handle("/", uiHandler(addr, key))
 	app := application.New(application.Options{
 		Name:    "Idle Tamer Lives UI",
 		Icon:    trayIcon("ok", 64),
@@ -59,13 +72,15 @@ func runUI() {
 		Height:           size.H,
 		MinWidth:         minW,
 		MinHeight:        minH,
-		URL:              "/",
+		URL:              uiStart,
 		BackgroundColour: application.NewRGB(0x0c, 0x0f, 0x14),
 	}
 	if size.Max {
 		opts.StartState = application.WindowStateMaximised
 	}
-	keepWinSize(app.Window.NewWithOptions(opts), size)
+	win = app.Window.NewWithOptions(opts)
+	keepWinSize(win, size)
+	win.RegisterHook(events.Common.WindowClosing, func(*application.WindowEvent) { emb.releaseAll() })
 	_ = app.Run()
 }
 
@@ -103,7 +118,7 @@ func uiHandlerFS(addr, key string, sub fs.FS) http.Handler {
 
 // runCard opens one deck card: the game with a browser profile of its own,
 // so each card keeps its own login.
-func runCard(id int, u string) {
+func runCard(id int, u string, embed bool) {
 	if id < 1 || id > 16 {
 		os.Exit(2)
 	}
@@ -111,15 +126,26 @@ func runCard(id int, u string) {
 		u = store.GameURL
 	}
 	app := application.New(application.Options{
-		Name:    "Idle Tamer Card " + strconv.Itoa(id),
-		Icon:    trayIcon("ok", 64),
-		Logger:  quietLogger(),
-		Assets:  application.AssetOptions{Handler: emptyHandler{}},
-		Windows: application.WindowsOptions{WebviewUserDataPath: webviewDir("card" + strconv.Itoa(id))},
+		Name:   "Idle Tamer Card " + strconv.Itoa(id),
+		Icon:   trayIcon("ok", 64),
+		Logger: quietLogger(),
+		Assets: application.AssetOptions{Handler: emptyHandler{}},
+		Windows: application.WindowsOptions{
+			WebviewUserDataPath: webviewDir("card" + strconv.Itoa(id)),
+			// Idle games keep running while hidden or behind other windows.
+			AdditionalBrowserArgs: []string{
+				"--disable-background-timer-throttling",
+				"--disable-backgrounding-occluded-windows",
+				"--disable-renderer-backgrounding",
+			},
+		},
 	})
 	title := childTitle("Idle Tamer " + strconv.Itoa(id))
-	go winutil.FocusWhenShown(title)
+	if !embed {
+		go winutil.FocusWhenShown(title)
+	}
 	app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Hidden:    embed, // the main window shows it inside
 		Title:     title,
 		Width:     1280,
 		Height:    820,

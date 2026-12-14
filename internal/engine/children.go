@@ -107,8 +107,9 @@ func (e *Engine) UIOpen() bool {
 	return e.ui.Alive()
 }
 
-// OpenCard opens a deck card: the game with that card's own browser profile.
-func (e *Engine) OpenCard(id int) {
+// OpenCard opens a deck card: the game with that card's own browser
+// profile. Unless float, it starts hidden and the main window shows it inside.
+func (e *Engine) OpenCard(id int, float bool) {
 	cfg := e.st.Config()
 	var title, url string
 	for _, c := range cfg.Deck {
@@ -122,11 +123,17 @@ func (e *Engine) OpenCard(id int) {
 	e.mu.Lock()
 	if old := e.cards[id]; old.Alive() {
 		e.mu.Unlock()
-		old.Focus()
+		if float {
+			old.Focus()
+		}
 		return
 	}
 	e.mu.Unlock()
-	c, err := spawn(title, e.changed, "--card", strconv.Itoa(id), "--url", url)
+	args := []string{"--card", strconv.Itoa(id), "--url", url}
+	if !float {
+		args = append(args, "--embed")
+	}
+	c, err := spawn(title, e.changed, args...)
 	if err != nil {
 		return
 	}

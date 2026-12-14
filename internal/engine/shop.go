@@ -351,6 +351,9 @@ func (e *Engine) Buy(ctx context.Context, kind string, hours int, accounts []str
 		}
 		done.Channels = len(chans)
 		result.Accounts = append(result.Accounts, done)
+		if done.Hours > 0 {
+			e.stats.event(Event{Kind: "bonus", Platform: sa.Platform, Account: sa.Login, N: done.Hours, Detail: kind})
+		}
 	}
 	summarize(result)
 	return result, nil

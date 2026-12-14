@@ -58,7 +58,8 @@ func main() {
 	if id, ok := arg("--card"); ok {
 		n, _ := strconv.Atoi(id)
 		u, _ := arg("--url")
-		runCard(n, u)
+		_, embed := arg("--embed")
+		runCard(n, u, embed)
 		return
 	}
 	if _, ok := arg("--kick-login"); ok {
