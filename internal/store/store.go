@@ -38,6 +38,7 @@ type Card struct {
 	Name  string `json:"name"`
 	URL   string `json:"url"`
 	Color string `json:"color,omitempty"`
+	Muted bool   `json:"muted,omitempty"`
 }
 
 type Config struct {

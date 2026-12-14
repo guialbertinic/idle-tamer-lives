@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"idle-tamer-lives/internal/store"
 	"idle-tamer-lives/internal/winutil"
 )
 
@@ -43,7 +44,7 @@ func (c *Child) Close() {
 	go func() {
 		select {
 		case <-c.done:
-		case <-time.After(8 * time.Second):
+		case <-time.After(5 * time.Second):
 			_ = c.cmd.Process.Kill()
 		}
 	}()
@@ -147,6 +148,29 @@ func (e *Engine) CloseCard(id int) {
 	c := e.cards[id]
 	e.mu.Unlock()
 	c.Close()
+}
+
+// MuteCard turns a game's sound off or on (the game applies it within a second).
+func (e *Engine) MuteCard(id int, muted bool) error {
+	err := e.st.Update(func(c *store.Config) {
+		for i := range c.Deck {
+			if c.Deck[i].ID == id {
+				c.Deck[i].Muted = muted
+			}
+		}
+	})
+	e.changed()
+	return err
+}
+
+// CardMuted tells a game whether its sound is off.
+func (e *Engine) CardMuted(id int) bool {
+	for _, c := range e.st.Config().Deck {
+		if c.ID == id {
+			return c.Muted
+		}
+	}
+	return false
 }
 
 func cardTitle(id int, name, site string) string {

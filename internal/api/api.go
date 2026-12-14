@@ -117,6 +117,17 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			reply(w, ok, nil)
 		}
+	case "POST /api/deck/mute":
+		var b struct {
+			ID    int
+			Muted bool
+		}
+		if read(w, r, &b) {
+			reply(w, ok, s.E.MuteCard(b.ID, b.Muted))
+		}
+	case "GET /api/deck/muted":
+		id, _ := strconv.Atoi(r.URL.Query().Get("id"))
+		reply(w, map[string]bool{"muted": s.E.CardMuted(id)}, nil)
 	case "POST /api/update/check":
 		reply(w, ok, s.E.CheckUpdate(ctx))
 	case "POST /api/update/install":

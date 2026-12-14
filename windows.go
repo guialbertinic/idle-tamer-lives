@@ -154,21 +154,64 @@ func runCard(id int, u string, embed bool) {
 		URL:       u,
 	})
 	if embed {
-		go showWhenEmbedded(win)
+		go followEmbedder(win)
 	}
+	go syncSound(win, id)
 	_ = app.Run()
 }
 
-// showWhenEmbedded waits for the main window to show this hidden game
-// window inside it, then shows it the normal way too: the browser engine
-// only starts drawing on its own Show (otherwise the game stays black).
-func showWhenEmbedded(win *application.WebviewWindow) {
-	for i := 0; i < 36000; i++ { // up to two hours
-		time.Sleep(200 * time.Millisecond)
+// followEmbedder keeps the browser engine in step with what the main window
+// does with this game: shown inside it, the game draws; hidden (another tab,
+// another page, or the main window closed or minimized), it stops drawing
+// like a minimized browser, while its timers and connection keep running.
+func followEmbedder(win *application.WebviewWindow) {
+	shown, first := false, true
+	for {
+		time.Sleep(250 * time.Millisecond)
 		h := uintptr(win.NativeWindow())
-		if h != 0 && winutil.IsVisible(h) {
-			win.Show()
-			return
+		if h == 0 {
+			continue
+		}
+		if now := winutil.OnScreen(h); now != shown || first {
+			shown, first = now, false
+			if now {
+				win.Show()
+			} else {
+				win.Hide()
+			}
+			application.InvokeSync(func() { _ = setMemoryLow(win, !now) })
+		}
+	}
+}
+
+// syncSound asks the program every second whether this game's sound is off.
+func syncSound(win *application.WebviewWindow, id int) {
+	addr, key := os.Getenv("ITL_ADDR"), os.Getenv("ITL_KEY")
+	if addr == "" {
+		return
+	}
+	client := &http.Client{Timeout: 3 * time.Second}
+	was := false
+	for {
+		time.Sleep(time.Second)
+		req, _ := http.NewRequest("GET", "http://"+addr+"/api/deck/muted?id="+strconv.Itoa(id), nil)
+		req.Header.Set("X-Key", key)
+		res, err := client.Do(req)
+		if err != nil {
+			continue
+		}
+		var b struct{ Muted bool }
+		err = json.NewDecoder(io.LimitReader(res.Body, 1024)).Decode(&b)
+		res.Body.Close()
+		if err != nil {
+			continue
+		}
+		if b.Muted != was {
+			var err error
+			application.InvokeSync(func() { err = setMuted(win, b.Muted) })
+			if err == nil {
+				was = b.Muted
+			}
 		}
 	}
 }

@@ -532,6 +532,9 @@ body.v-games .page-head { display: none; }
 .gtab .mono { width: 28px; height: 28px; font-size: 14px; border-radius: 8px; }
 .gtab .gname { font-weight: 600; }
 .gtab .gmb { color: var(--faint); font-size: 13px; white-space: nowrap; }
+.gtab .gmute { display: inline-flex; color: var(--faint); }
+.gtab .gmute svg { width: 16px; height: 16px; }
+.gtools .btn.on { color: var(--warn, #f0b429); }
 .gtab .dot { flex: none; }
 .gtools { display: flex; gap: 6px; flex: none; }
 .ghost-area { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 20px; background: #07090d; }

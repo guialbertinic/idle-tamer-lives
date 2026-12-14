@@ -19,12 +19,22 @@ var (
 	procEnumChildWindows = user32.NewProc("EnumChildWindows")
 	procGetParent        = user32.NewProc("GetParent")
 	procIsWindowVisible  = user32.NewProc("IsWindowVisible")
+	procGetAncestor      = user32.NewProc("GetAncestor")
 )
 
-// IsVisible tells whether a window is shown.
-func IsVisible(h uintptr) bool {
-	r, _, _ := procIsWindowVisible.Call(h)
-	return r != 0
+// OnScreen tells whether a window is shown and its top window is not
+// minimized.
+func OnScreen(h uintptr) bool {
+	if r, _, _ := procIsWindowVisible.Call(h); r == 0 {
+		return false
+	}
+	const gaRoot = 2
+	root, _, _ := procGetAncestor.Call(h, gaRoot)
+	if root == 0 {
+		root = h
+	}
+	r, _, _ := procIsIconic.Call(root)
+	return r == 0
 }
 
 const (

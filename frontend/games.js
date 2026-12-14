@@ -52,17 +52,19 @@
 
   function tabs(S) {
     return (S.deck || []).map(function (c, i) {
-      var on = c.id === st.active;
-      return '<button class="gtab' + (on ? " on" : "") + (c.open ? " open" : "") + '" data-gslot="' + c.id + '">' + mono(c, i) +
+      var on = c.id === st.active, open = c.open && !st.closing[c.id];
+      return '<button class="gtab' + (on ? " on" : "") + (open ? " open" : "") + '" data-gslot="' + c.id + '">' + mono(c, i) +
         '<span class="gname ellip">' + esc(name(c)) + "</span>" +
-        (c.open ? '<span class="dot live"></span>' + (c.mb ? '<span class="gmb">' + I.num(c.mb) + " MB</span>" : "") : "") + "</button>";
+        (open ? '<span class="dot live"></span>' + (c.muted ? '<span class="gmute" title="' + esc(t("games.muted")) + '">' + I.icon("mute") + "</span>" : "") +
+          (c.mb ? '<span class="gmb">' + I.num(c.mb) + " MB</span>" : "") : "") + "</button>";
     }).join("");
   }
 
   function tools(c) {
-    if (!c || !c.open) return "";
+    if (!c || !c.open || st.closing[c.id]) return "";
     var out = st.float[c.id] || st.noEmbed;
-    return (out
+    return '<button class="btn small' + (c.muted ? " on" : "") + '" data-mute="' + c.id + '">' +
+      I.icon(c.muted ? "mute" : "sound") + esc(t(c.muted ? "games.unmute" : "games.mute")) + "</button>" + (out
       ? (st.noEmbed ? "" : '<button class="btn small" data-dock="' + c.id + '">' + I.icon("dock") + esc(t("games.dock")) + "</button>")
       : '<button class="btn small" data-pop="' + c.id + '">' + I.icon("pop") + esc(t("games.pop")) + "</button>") +
       '<button class="btn small" data-close="' + c.id + '">' + I.icon("x") + esc(t("games.close")) + "</button>";
@@ -86,6 +88,9 @@
         '<button class="btn" data-edit="' + c.id + '">' + I.icon("edit") + esc(t("games.edit")) + "</button></div>" +
         '<p class="muted small">' + esc(t("games.foot")) + "</p></div>";
     }
+    if (st.closing[c.id]) {
+      return '<div class="gpanel center"><span class="spin"></span><div class="muted">' + esc(t("games.closing")) + "</div></div>";
+    }
     if (st.float[c.id] || st.noEmbed) {
       return '<div class="gpanel card center">' + I.icon("pop") + '<div class="gtitle">' + esc(t("games.outside")) + "</div>" +
         '<div class="actions center"><button class="btn primary" data-show="' + c.id + '">' + I.icon("window") + esc(t("games.show")) + "</button>" +
@@ -96,6 +101,9 @@
 
   function render(S) {
     var el = I.$("games");
+    // A game stays "closing" until the program says it is gone, so it does
+    // not come back into the window meanwhile.
+    (S.deck || []).forEach(function (c) { if (!c.open) delete st.closing[c.id]; });
     if (st.editing && el.querySelector("#gName")) return;
     if (!card(S, st.active) && S.deck && S.deck.length) st.active = S.deck[0].id;
     var i = (S.deck || []).map(function (c) { return c.id; }).indexOf(st.active);
@@ -182,10 +190,29 @@
     if ((id = a("data-close"))) {
       id = Number(id);
       st.closing[id] = true;
-      layout(false); // out of the window first, so it can be asked to close
-      I.busy(b, I.api("POST", "/api/deck/close", { id: id })).then(function () {
-        setTimeout(function () { delete st.closing[id]; I.refresh(); }, 1200);
-      }, function () { delete st.closing[id]; });
+      layout(false); // out of the window first (hidden at once), then asked to close
+      I.$("games").__html = "";
+      render(I.S);
+      var stop = function () { delete st.closing[id]; I.$("games").__html = ""; I.refresh(); };
+      I.api("POST", "/api/deck/close", { id: id }).then(function () {
+        var tries = 0;
+        var wait = function () {
+          I.refresh();
+          var c = card(I.S, id);
+          if (!c || !c.open || ++tries > 30) { stop(); return; }
+          setTimeout(wait, 500);
+        };
+        setTimeout(wait, 300);
+      }, stop);
+      return true;
+    }
+    if ((id = a("data-mute"))) {
+      var c = card(I.S, Number(id));
+      if (!c) return true;
+      c.muted = !c.muted; // shown at once; the game follows within a second
+      I.$("games").__html = "";
+      render(I.S);
+      I.api("POST", "/api/deck/mute", { id: c.id, muted: c.muted }).then(I.refresh, function () { c.muted = !c.muted; I.refresh(); });
       return true;
     }
     if ((id = a("data-edit"))) {
