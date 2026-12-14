@@ -18,7 +18,14 @@ var (
 	procSetFocus         = user32.NewProc("SetFocus")
 	procEnumChildWindows = user32.NewProc("EnumChildWindows")
 	procGetParent        = user32.NewProc("GetParent")
+	procIsWindowVisible  = user32.NewProc("IsWindowVisible")
 )
+
+// IsVisible tells whether a window is shown.
+func IsVisible(h uintptr) bool {
+	r, _, _ := procIsWindowVisible.Call(h)
+	return r != 0
+}
 
 const (
 	gwlStyle   = ^uintptr(15) // -16

@@ -144,7 +144,7 @@ func runCard(id int, u string, embed bool) {
 	if !embed {
 		go winutil.FocusWhenShown(title)
 	}
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
+	win := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Hidden:    embed, // the main window shows it inside
 		Title:     title,
 		Width:     1280,
@@ -153,7 +153,24 @@ func runCard(id int, u string, embed bool) {
 		MinHeight: 480,
 		URL:       u,
 	})
+	if embed {
+		go showWhenEmbedded(win)
+	}
 	_ = app.Run()
+}
+
+// showWhenEmbedded waits for the main window to show this hidden game
+// window inside it, then shows it the normal way too: the browser engine
+// only starts drawing on its own Show (otherwise the game stays black).
+func showWhenEmbedded(win *application.WebviewWindow) {
+	for i := 0; i < 36000; i++ { // up to two hours
+		time.Sleep(200 * time.Millisecond)
+		h := uintptr(win.NativeWindow())
+		if h != 0 && winutil.IsVisible(h) {
+			win.Show()
+			return
+		}
+	}
 }
 
 // kickTokenRe accepts what a Kick session looks like (its format has

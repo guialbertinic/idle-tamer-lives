@@ -53,7 +53,8 @@ func Memory() (used, total uint64) {
 
 // TreeMemory returns the memory of each listed process together with
 // everything it started (its browser engine), in bytes. It counts each
-// process's private memory, so what they share is not counted twice.
+// process's private working set, like Task Manager's "Memory" column, so
+// what they share is not counted twice.
 func TreeMemory(roots []int) map[int]uint64 {
 	out := map[int]uint64{}
 	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
@@ -110,10 +111,16 @@ func privateBytes(pid uint32) uint64 {
 		PagefileUsage              uintptr
 		PeakPagefileUsage          uintptr
 		PrivateUsage               uintptr
+		PrivateWorkingSetSize      uintptr // PROCESS_MEMORY_COUNTERS_EX2 (newer Windows 10 and 11)
+		SharedCommitUsage          uint64
 	}
 	c.Cb = uint32(unsafe.Sizeof(c))
-	if r, _, _ := procGetProcessMemoryInfo.Call(uintptr(h), uintptr(unsafe.Pointer(&c)), uintptr(c.Cb)); r == 0 {
-		return 0
+	if r, _, _ := procGetProcessMemoryInfo.Call(uintptr(h), uintptr(unsafe.Pointer(&c)), uintptr(c.Cb)); r != 0 {
+		return uint64(c.PrivateWorkingSetSize)
 	}
-	return uint64(c.PrivateUsage)
+	c.Cb = uint32(unsafe.Offsetof(c.PrivateWorkingSetSize)) // older Windows: the private memory in use
+	if r, _, _ := procGetProcessMemoryInfo.Call(uintptr(h), uintptr(unsafe.Pointer(&c)), uintptr(c.Cb)); r != 0 {
+		return uint64(c.PrivateUsage)
+	}
+	return 0
 }

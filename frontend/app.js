@@ -63,9 +63,8 @@
     I.setHTML(I.$("gameMenu"), I.gameMenu(S));
     var u = S.usage || {}, parts = [];
     if (u.ramMb) {
-      parts.push("CPU " + I.num(Math.round(u.cpu * 10) / 10) + "%");
-      parts.push("RAM " + I.gb(u.ramUsedMb) + " / " + I.gb(u.ramMb));
       parts.push(t("foot.program", { n: I.num(u.programMb) }));
+      parts.push(t("foot.pc", { cpu: I.num(Math.round(u.cpu)), used: I.gb(u.ramUsedMb), total: I.gb(u.ramMb) }));
     }
     parts.push(t("foot.net", { n: I.num(Math.round(S.mbToday)) }));
     var lives = 0;
