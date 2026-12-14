@@ -102,7 +102,16 @@
     box.innerHTML = html + '<button class="btn" id="bLoadShop">' + I.icon("refresh") + esc(t("bonus.reload")) + "</button>";
   }
 
-  function render() {
+  // The other games have their own Bonus page (rewards.js).
+  function partner() { var g = I.curGame(I.S); return !g || g.partner; }
+
+  function render(S) {
+    if (!partner()) {
+      st.built = "";
+      // Read the streamers' rewards only with the page on screen.
+      if (I.view === "bonus") I.rewards.render(S, I.$("bonus"), I.curGame(S));
+      return;
+    }
     if (st.built !== I.lang) build();
     picks();
   }
@@ -114,6 +123,7 @@
   }
 
   function click(b, a) {
+    if (!partner()) return I.rewards.click(b, a);
     if (a("data-kind")) { st.kind = a("data-kind"); st.plan = null; st.result = null; tiles(); plan(); return true; }
     if (a("data-hours")) { setHours(st.hours + Number(a("data-hours"))); return true; }
     if (a("data-pick")) { var id = a("data-pick"); st.picked[id] = !st.picked[id]; st.plan = null; picks(); plan(); return true; }
@@ -146,6 +156,7 @@
   }
 
   function change(el) {
+    if (!partner()) return I.rewards.change(el);
     if (el.id === "bHours") { setHours(parseInt(el.value, 10)); return true; }
     return false;
   }

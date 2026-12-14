@@ -57,20 +57,22 @@ type CardView struct {
 
 // GameView is a game with how its streamers are doing.
 type GameView struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	URL      string `json:"url"`
-	Partner  bool   `json:"partner"`
-	Running  bool   `json:"running"` // some of its accounts are open
-	Channels string `json:"channels"`
-	Count    int    `json:"count"`    // streamers
-	Live     int    `json:"live"`     // streamers live now
-	Watching int    `json:"watching"` // streamers being watched
-	Today    int    `json:"today"`    // points earned today in its streamers
-	Slots    []int  `json:"slots"`    // its accounts, in order
-	Open     int    `json:"open"`     // accounts open
-	MB       int    `json:"mb"`       // memory of its open accounts
-	Error    bool   `json:"error,omitempty"`
+	ID       string            `json:"id"`
+	Name     string            `json:"name"`
+	URL      string            `json:"url"`
+	Partner  bool              `json:"partner"`
+	Running  bool              `json:"running"` // some of its accounts are open
+	Channels string            `json:"channels"`
+	Count    int               `json:"count"`    // streamers
+	Live     int               `json:"live"`     // streamers live now
+	Watching int               `json:"watching"` // streamers being watched
+	Today    int               `json:"today"`    // points earned today in its streamers
+	Slots    []int             `json:"slots"`    // its accounts, in order
+	Open     int               `json:"open"`     // accounts open
+	MB       int               `json:"mb"`       // memory of its open accounts
+	Error    bool              `json:"error,omitempty"`
+	Rewards  []string          `json:"rewards"` // marked as the game's
+	Nicks    map[string]string `json:"nicks"`   // per Twitch or Kick account
 }
 
 type State struct {
@@ -169,7 +171,7 @@ func (e *Engine) Snapshot() State {
 	}
 	games := make([]GameView, len(cfg.Games))
 	for i, g := range cfg.Games {
-		games[i] = GameView{ID: g.ID, Name: g.Name, URL: g.URL, Partner: g.Partner, Channels: g.Channels,
+		games[i] = GameView{ID: g.ID, Name: g.Name, URL: g.URL, Partner: g.Partner, Channels: g.Channels, Rewards: append([]string{}, g.Rewards...), Nicks: g.Nicks,
 			Slots: []int{}, Error: e.listErr[g.ID] != ""}
 	}
 	s.Channels = []ChannelView{}

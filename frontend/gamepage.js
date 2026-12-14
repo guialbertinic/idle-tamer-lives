@@ -39,7 +39,6 @@
     localStorage.setItem("itl.game", id);
     var g = I.curGame(I.S);
     if (!view) view = I.isGameView(I.view) ? I.view : "games";
-    if (view === "bonus" && !(g && g.partner)) view = "games";
     I.go(view);
   };
 
@@ -72,7 +71,7 @@
     var el = I.$("gameHead"), g = I.curGame(S);
     if (!g || !I.isGameView(I.view)) { I.setHTML(el, ""); return; }
     var tabs = [["games", "gm.tab.accounts", g.slots.length], ["channels", "gm.tab.streamers", g.count]];
-    if (g.partner) tabs.push(["bonus", "gm.tab.bonus", null]);
+    tabs.push(["bonus", "gm.tab.bonus", g.partner ? null : (g.rewards || []).length || null]);
     var switcher = games(S).map(function (x) {
       return '<button class="fchip' + (x.id === g.id ? " on" : "") + '" data-game-go="' + esc(x.id) + '">' + esc(x.name) + "</button>";
     }).join("") + '<button class="fchip" data-game-add="1">' + I.icon("plus") + esc(t("gm.add")) + "</button>";

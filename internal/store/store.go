@@ -52,14 +52,20 @@ type Game struct {
 	Partner  bool   `json:"partner,omitempty"`
 	Channels string `json:"channels,omitempty"` // added by the player, one per line
 	Slots    []Card `json:"slots"`
+	// Rewards are the channel rewards the player marked as this game's
+	// (their titles, folded); Nicks the game nick of each Twitch or Kick
+	// account, sent with the rewards that ask for a text.
+	Rewards []string          `json:"rewards,omitempty"`
+	Nicks   map[string]string `json:"nicks,omitempty"`
 }
 
 const (
-	PartnerID = "idletamer"
-	GameURL   = "https://play.idletamer.com"
-	MaxGames  = 8
-	MaxSlots  = 4  // accounts in one game
-	MaxCards  = 16 // accounts in all games
+	PartnerID  = "idletamer"
+	GameURL    = "https://play.idletamer.com"
+	MaxGames   = 8
+	MaxSlots   = 4  // accounts in one game
+	MaxCards   = 16 // accounts in all games
+	MaxRewards = 50 // rewards marked as a game's
 )
 
 type Config struct {
@@ -193,6 +199,14 @@ func normalize(c Config) Config {
 		if len(g.Channels) > 20000 {
 			g.Channels = g.Channels[:20000]
 		}
+		if len(g.Rewards) > MaxRewards {
+			g.Rewards = g.Rewards[:MaxRewards]
+		}
+		for k, v := range g.Nicks {
+			if v == "" || len(g.Nicks) > 64 {
+				delete(g.Nicks, k)
+			}
+		}
 		var slots []Card
 		for _, s := range g.Slots {
 			if s.ID < 1 || s.ID > MaxCards || used[s.ID] || len(slots) >= MaxSlots {
@@ -249,6 +263,14 @@ func (s *Store) Config() Config {
 	c.Games = make([]Game, len(s.cfg.Games))
 	for i, g := range s.cfg.Games {
 		g.Slots = append([]Card(nil), g.Slots...)
+		g.Rewards = append([]string(nil), g.Rewards...)
+		if g.Nicks != nil {
+			nicks := make(map[string]string, len(g.Nicks))
+			for k, v := range g.Nicks {
+				nicks[k] = v
+			}
+			g.Nicks = nicks
+		}
 		c.Games[i] = g
 	}
 	return c

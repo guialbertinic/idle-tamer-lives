@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"idle-tamer-lives/internal/store"
 	"idle-tamer-lives/internal/twitch"
 )
 
@@ -35,14 +36,18 @@ func BonusKind(title string) (string, int, bool) {
 	return "", 0, false
 }
 
-// ShopItem is one Idle Tamer bonus on sale in a channel.
+// ShopItem is one reward on sale in a channel: an Idle Tamer bonus (with
+// its kind and hours) or, in other games, any reward.
 type ShopItem struct {
-	Kind  string `json:"kind"`
-	Hours int    `json:"hours"`
-	Cost  int    `json:"cost"`
-	Title string `json:"title"`
-	id    string
-	tw    twitch.Reward
+	Kind    string `json:"kind,omitempty"`
+	Hours   int    `json:"hours,omitempty"`
+	Cost    int    `json:"cost"`
+	Title   string `json:"title"`
+	Key     string `json:"key"`               // the title folded, to group the channels' rewards
+	Input   bool   `json:"input,omitempty"`   // asks for a text (a nick)
+	Blocked bool   `json:"blocked,omitempty"` // cannot be bought from here (Kick with a text)
+	id      string
+	tw      twitch.Reward
 }
 
 // ShopChannel is one channel's balance and bonuses for one account.
@@ -63,30 +68,43 @@ type ShopAccount struct {
 
 type shopCache struct {
 	mu   sync.Mutex
-	at   time.Time
-	data []ShopAccount
+	at   map[string]time.Time
+	data map[string][]ShopAccount
 }
 
 func (e *Engine) invalidateShop() {
 	e.shop.mu.Lock()
-	e.shop.at = time.Time{}
+	e.shop.at = nil
 	e.shop.mu.Unlock()
 }
 
-// Shop reads, for every account, the points and the Idle Tamer bonuses of
-// each channel in the lists. It is cached for a minute.
-func (e *Engine) Shop(ctx context.Context, fresh bool) []ShopAccount {
+// Shop reads, for every account, the points and the rewards of each channel
+// of a game (in Idle Tamer, only its bonuses). It is read only when the
+// Bonus page asks, and kept for a minute.
+func (e *Engine) Shop(ctx context.Context, gameID string, fresh bool) []ShopAccount {
 	e.shop.mu.Lock()
 	defer e.shop.mu.Unlock()
-	if !fresh && time.Since(e.shop.at) < time.Minute && e.shop.data != nil {
-		return e.shop.data
+	if e.shop.at == nil {
+		e.shop.at, e.shop.data = map[string]time.Time{}, map[string][]ShopAccount{}
+	}
+	if !fresh && time.Since(e.shop.at[gameID]) < time.Minute && e.shop.data[gameID] != nil {
+		return e.shop.data[gameID]
 	}
 	cfg := e.st.Config()
+	gi := -1
+	for i, g := range cfg.Games {
+		if g.ID == gameID {
+			gi = i
+		}
+	}
+	if gi < 0 {
+		return []ShopAccount{}
+	}
+	partner := cfg.Games[gi].Partner
 	e.mu.Lock()
-	// The bonuses are sold in the partner game's channels (always the first game).
 	var cands []candidate
 	for _, c := range e.candidatesLocked(cfg, false) {
-		if c.game == 0 {
+		if c.game == gi {
 			cands = append(cands, c)
 		}
 	}
@@ -111,7 +129,7 @@ func (e *Engine) Shop(ctx context.Context, fresh bool) []ShopAccount {
 					continue
 				}
 				n++
-				sc, err := e.readShop(ctx, x, c.Login)
+				sc, err := e.readShop(ctx, x, c.Login, partner)
 				if err != nil {
 					if isAuth(err) {
 						sa.Error = "login"
@@ -127,7 +145,7 @@ func (e *Engine) Shop(ctx context.Context, fresh bool) []ShopAccount {
 		}(i, x)
 	}
 	wg.Wait()
-	e.shop.data, e.shop.at = out, time.Now()
+	e.shop.data[gameID], e.shop.at[gameID] = out, time.Now()
 	return out
 }
 
@@ -135,7 +153,9 @@ func isAuth(err error) bool {
 	return err != nil && (errors.Is(err, twitch.ErrAuth) || strings.Contains(err.Error(), "login expired"))
 }
 
-func (e *Engine) readShop(ctx context.Context, x *acct, channel string) (*ShopChannel, error) {
+// readShop reads one channel's balance and rewards for an account. In the
+// partner game only its bonuses count; elsewhere every reward on sale.
+func (e *Engine) readShop(ctx context.Context, x *acct, channel string, partner bool) (*ShopChannel, error) {
 	c, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	sc := &ShopChannel{Channel: channel}
@@ -146,11 +166,18 @@ func (e *Engine) readShop(ctx context.Context, x *acct, channel string) (*ShopCh
 		}
 		sc.Points, sc.twID = p.Balance, p.ChannelID
 		for _, r := range p.Rewards {
-			kind, hours, ok := BonusKind(r.Title)
-			if !ok || !r.Enabled || r.Paused || !r.InStock || r.InputRequired {
+			if !r.Enabled || r.Paused || !r.InStock {
 				continue
 			}
-			sc.Items = append(sc.Items, ShopItem{Kind: kind, Hours: hours, Cost: r.Cost, Title: r.Title, id: r.ID, tw: r})
+			it := ShopItem{Cost: r.Cost, Title: r.Title, Key: rewardKey(r.Title), Input: r.InputRequired, id: r.ID, tw: r}
+			if partner {
+				kind, hours, ok := BonusKind(r.Title)
+				if !ok || r.InputRequired {
+					continue
+				}
+				it.Kind, it.Hours = kind, hours
+			}
+			sc.Items = append(sc.Items, it)
 		}
 	} else {
 		rewards, err := x.kc.Rewards(c, channel)
@@ -158,11 +185,20 @@ func (e *Engine) readShop(ctx context.Context, x *acct, channel string) (*ShopCh
 			return nil, err
 		}
 		for _, r := range rewards {
-			kind, hours, ok := BonusKind(r.Title)
-			if !ok || (r.Enabled != nil && !*r.Enabled) || r.Paused || r.InputRequired {
+			if (r.Enabled != nil && !*r.Enabled) || r.Paused {
 				continue
 			}
-			sc.Items = append(sc.Items, ShopItem{Kind: kind, Hours: hours, Cost: r.Cost, Title: r.Title, id: r.ID})
+			// How Kick takes the text of a reward is not known: those are
+			// listed but not bought from here.
+			it := ShopItem{Cost: r.Cost, Title: r.Title, Key: rewardKey(r.Title), Input: r.InputRequired, Blocked: r.InputRequired, id: r.ID}
+			if partner {
+				kind, hours, ok := BonusKind(r.Title)
+				if !ok || r.InputRequired {
+					continue
+				}
+				it.Kind, it.Hours = kind, hours
+			}
+			sc.Items = append(sc.Items, it)
 		}
 		e.mu.Lock()
 		watched := x.watches[channel] != nil
@@ -175,7 +211,12 @@ func (e *Engine) readShop(ctx context.Context, x *acct, channel string) (*ShopCh
 			sc.Points = pts
 		}
 	}
-	sort.Slice(sc.Items, func(i, j int) bool { return sc.Items[i].Hours < sc.Items[j].Hours })
+	sort.SliceStable(sc.Items, func(i, j int) bool {
+		if sc.Items[i].Hours != sc.Items[j].Hours {
+			return sc.Items[i].Hours < sc.Items[j].Hours
+		}
+		return sc.Items[i].Cost < sc.Items[j].Cost
+	})
 	return sc, nil
 }
 
@@ -276,7 +317,7 @@ func (e *Engine) Check(ctx context.Context, kind string, hours int, accounts []s
 		want[id] = true
 	}
 	p := &Plan{Kind: kind, Hours: hours}
-	for _, sa := range e.Shop(ctx, true) {
+	for _, sa := range e.Shop(ctx, store.PartnerID, true) {
 		if want[sa.ID] {
 			p.Accounts = append(p.Accounts, plan(sa, kind, hours, nil))
 		}
@@ -316,7 +357,7 @@ func (e *Engine) Buy(ctx context.Context, kind string, hours int, accounts []str
 	e.mu.Unlock()
 
 	result := &Plan{Kind: kind, Hours: hours}
-	for _, sa := range e.Shop(ctx, true) {
+	for _, sa := range e.Shop(ctx, store.PartnerID, true) {
 		x := byID[sa.ID]
 		if !want[sa.ID] || x == nil {
 			continue
@@ -336,7 +377,7 @@ func (e *Engine) Buy(ctx context.Context, kind string, hours int, accounts []str
 				break
 			}
 			l := p.Lines[0]
-			err := e.redeem(ctx, x, l)
+			err := e.redeem(ctx, x, l, "")
 			if err != nil {
 				l.Status = err.Error()
 				skip[l.Channel+"|"+l.item.id] = true
@@ -365,11 +406,11 @@ func (e *Engine) Buy(ctx context.Context, kind string, hours int, accounts []str
 	return result, nil
 }
 
-func (e *Engine) redeem(ctx context.Context, x *acct, l PlanLine) error {
+func (e *Engine) redeem(ctx context.Context, x *acct, l PlanLine, text string) error {
 	c, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	if x.tw != nil {
-		return x.tw.Redeem(c, l.ch.twID, l.item.tw)
+		return x.tw.Redeem(c, l.ch.twID, l.item.tw, text)
 	}
 	return x.kc.Redeem(c, l.Channel, l.item.id)
 }

@@ -205,7 +205,8 @@ func (c *Client) Claim(ctx context.Context, channelID, claimID string) error {
 }
 
 // Redeem buys a reward with channel points. It returns Twitch's error code, if any.
-func (c *Client) Redeem(ctx context.Context, channelID string, r Reward) error {
+// Redeem buys a reward; text answers the rewards that ask for one.
+func (c *Client) Redeem(ctx context.Context, channelID string, r Reward, text string) error {
 	var prompt any
 	if r.Prompt != "" {
 		prompt = r.Prompt
@@ -219,12 +220,14 @@ func (c *Client) Redeem(ctx context.Context, channelID string, r Reward) error {
 			} `json:"error"`
 		} `json:"redeemCommunityPointsCustomReward"`
 	}
-	err := c.gql(ctx, "RedeemCustomReward", hashRedeem, map[string]any{
-		"input": map[string]any{
-			"channelID": channelID, "cost": r.Cost, "prompt": prompt,
-			"rewardID": r.ID, "title": r.Title, "transactionID": hex.EncodeToString(b),
-		},
-	}, &out)
+	input := map[string]any{
+		"channelID": channelID, "cost": r.Cost, "prompt": prompt,
+		"rewardID": r.ID, "title": r.Title, "transactionID": hex.EncodeToString(b),
+	}
+	if text != "" {
+		input["textInput"] = text
+	}
+	err := c.gql(ctx, "RedeemCustomReward", hashRedeem, map[string]any{"input": input}, &out)
 	if err != nil {
 		return err
 	}

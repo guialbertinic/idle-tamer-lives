@@ -316,6 +316,14 @@ h2:first-child { margin-top: 2px; }
 .result .line + .line { margin-top: 6px; }
 .shop-ch { display: flex; gap: 10px; align-items: center; padding: 9px 0; }
 .shop-ch + .shop-ch { border-top: 1px solid var(--line); }
+.tiles.rw { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tiles.rw .tile { min-width: 0; }
+.tiles.rw .tile b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile[disabled] { opacity: .55; cursor: default; }
+.card.nicks { margin-top: 10px; }
+.card.nicks p { margin: 0 0 6px; }
+.card.nicks .field + .muted, .card.nicks .muted + .field { margin-top: 10px; }
+.rw-all .btn.small { flex: none; }
 
 /* ---------- games ---------- */
 .slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }

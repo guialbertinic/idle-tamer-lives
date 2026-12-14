@@ -4,8 +4,8 @@
   "use strict";
   var I = window.ITL, t = I.t, esc = I.esc;
   var st = { filter: "all" };
-  var GROUP = { live: "lives", chest: "chests", bonus: "bonus", login: "accounts", account: "accounts", update: "accounts" };
-  var ICON = { live: "tv", chest: "chest", bonus: "gift", login: "lock", account: "user", update: "download" };
+  var GROUP = { live: "lives", chest: "chests", bonus: "bonus", reward: "bonus", login: "accounts", account: "accounts", update: "accounts" };
+  var ICON = { live: "tv", chest: "chest", bonus: "gift", reward: "gift", login: "lock", account: "user", update: "download" };
   var FILTERS = ["all", "lives", "chests", "bonus", "accounts"];
 
   function time(at) {
@@ -21,6 +21,7 @@
           .map(function (k) { return k + " ×" + e.parts[k]; });
         return [t(e.n === 1 ? "act.chest1" : "act.chest", { n: I.num(e.n) }), parts.slice(0, 4).join(", ")];
       case "bonus": return [t("act.bonus", { acct: e.account }), t("act.bonusDetail", { kind: t("bonus." + e.detail), h: e.n })];
+      case "reward": return [t("act.reward", { acct: e.account }), e.detail + " ×" + e.n];
       case "login": return [t("act.login", { acct: e.account }), e.platform === "kick" ? "Kick" : "Twitch"];
       case "account": return [t("act.account", { acct: e.account }), e.platform === "kick" ? "Kick" : "Twitch"];
       case "update": return [t("act.update", { v: e.detail }), ""];
@@ -31,7 +32,7 @@
   // eventRow is one line of the list (also used on Home).
   I.eventRow = function (e) {
     var tx = text(e);
-    var cls = e.kind === "login" ? " warn" : e.kind === "chest" || e.kind === "bonus" ? " good" : "";
+    var cls = e.kind === "login" ? " warn" : e.kind === "chest" || e.kind === "bonus" || e.kind === "reward" ? " good" : "";
     return '<div class="ev' + cls + '"><span class="when">' + time(e.at) + "</span>" + I.icon(ICON[e.kind] || "info") +
       '<span class="what ellip"><b>' + esc(tx[0]) + "</b>" + (tx[1] ? '<span class="muted"> ' + esc(tx[1]) + "</span>" : "") + "</span></div>";
   };

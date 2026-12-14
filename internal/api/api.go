@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"idle-tamer-lives/internal/engine"
+	"idle-tamer-lives/internal/store"
 )
 
 type Server struct {
@@ -86,7 +87,47 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "GET /api/shop":
 		c, cancel := context.WithTimeout(ctx, 90*time.Second)
 		defer cancel()
-		reply(w, s.E.Shop(c, r.URL.Query().Get("fresh") == "1"), nil)
+		game := r.URL.Query().Get("game")
+		if game == "" {
+			game = store.PartnerID
+		}
+		reply(w, s.E.Shop(c, game, r.URL.Query().Get("fresh") == "1"), nil)
+	case "POST /api/reward/check", "POST /api/reward/confirm":
+		var b struct {
+			Game     string
+			Title    string
+			Times    int
+			Accounts []string
+		}
+		if read(w, r, &b) {
+			c, cancel := context.WithTimeout(ctx, 3*time.Minute)
+			defer cancel()
+			if strings.HasSuffix(r.URL.Path, "check") {
+				p, err := s.E.RewardCheck(c, b.Game, b.Title, b.Times, b.Accounts)
+				reply(w, p, err)
+			} else {
+				p, err := s.E.RewardBuy(c, b.Game, b.Title, b.Times, b.Accounts)
+				reply(w, p, err)
+			}
+		}
+	case "POST /api/game/reward":
+		var b struct {
+			ID    string
+			Title string
+			On    bool
+		}
+		if read(w, r, &b) {
+			reply(w, ok, s.E.MarkReward(b.ID, b.Title, b.On))
+		}
+	case "POST /api/game/nick":
+		var b struct {
+			ID      string
+			Account string
+			Nick    string
+		}
+		if read(w, r, &b) {
+			reply(w, ok, s.E.SetNick(b.ID, b.Account, b.Nick))
+		}
 	case "POST /api/buy/check", "POST /api/buy/confirm":
 		var b struct {
 			Kind     string
